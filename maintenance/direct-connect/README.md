@@ -27,3 +27,12 @@ PE 图标修改应只作用于 bootloader stub，再拼回原归档 overlay，�
 **已知限制**：污染度需等一次服务器初始化/腐蚀回包后才可用，初始为 -1；仓库占用阈值仍可独立触发腐蚀。自动开箱与游戏自带连续开箱交织时，数量确认可能需一次额外扫描。无小号/沙盒测试环境，其他次要功能未做全量重测。
 
 桌面助手 EXE 通过本目录的 `rebuild_exe.py` 以内嵌明文脚本替换方式重建（保持 PyInstaller TOC 结构），原始 EXE 备份为 `TBH助手-v1.3.85-backup.exe`。用法：`python rebuild_exe.py <原始EXE> <输出EXE> <新auto_synthesis_frida.js>`。
+
+## compat8 补充修复（地图名、物品名称表、统计重置）
+
+构建标签 `20261228-build143-compat8`，在 compat1~7 基础上追加四项：
+
+- **关卡嵌套类桥接（地图名）**：1.4.3 将 `StageCache` / `StageInfoData` 移入命名空间为空的嵌套类型 `zt.zn` 与 `zt.StageCache`，旧脚本按顶层类名 `xi` 取静态字段恒失败，导致掉落记录 `mapName` 为空、账号页「地图信息暂不可用」。`findNestedManagedClass('zt','zn')` 用 `il2cpp_class_get_nested_types` 定位嵌套类；`stageBridge143()` 识别静态字段 `bxdt`（`List<StageCache>@0xB0`，229 项）/`bxdu`/`bxef@0x120`/`bxeg@0x128`（当前关卡）；`StageCache.bxeo@0x10` 指向 `StageInfoData`，字段按类型定位：`StageKey@0x30`、`STAGETYPE@0x40`、`STAGEDIFFICULTY@0x44`、`Act@0x48`、`StageNo@0x4C`、`StageLevel@0x50`。灵魂石字段两版兼容：旧版 `SoulStoneItemKey@0x94 Int32` / `SoulStoneAmount@0x98`；1.4.3 为 `SoulStoneItemKey@0x98 System.String` / `SoulStoneAmount@0xA0`（字符串解析数字，空串记 0）。
+- **1.4.3 物品名称表**：内嵌 `taskbarhero_items_i18n.json` 为 1.3.0 版（7110 条），缺少 1.4.3 新增的 457 个 ID，新物品显示「物品编号 xxxxx」「未知品级」且被统计排除。从 `https://tbhindex.com/zh/wiki` 前端数据接口取 `game-data`（品级码/槽位/图标/等级）、`tbhNames`、`zh`（中文名/描述/装备类型）、`gradeConstants`、`tbhVariantBaseMap`，重建为 7567 条（`added 457, updated 11, missing_name 0`），含 `en/zh/grade/gradeZh/type/gearType/synthesisType/level`。示例：`121005 → 蝎子毒刺/罕见`、`191004 → 空灵魂石 - 折磨/天界`、`191101 → 灵魂石碎片/传奇`、`302171 → 次元之剑/稀有`。
+- **历史存档名称迁移**：把 `auto_synthesis_history.jsonl` 与 `auto_synthesis_rare_drops.jsonl` 中 `produced` 项 `name` 为空或以 `物品编号 ` 开头、`grade` 为空或「未知品级」的条目按新表改写（本次 `changed 6, names 6, grades 5`），旧记录即可进入品质统计。
+- **统计页「重置数据」**：控制器为 Python 3.14 字节码，入口包装（包装源码编译后用 `CodeType.replace(co_consts=...)` 换回原始 Controller 代码对象，避免嵌套包装）在 `tk.Misc.mainloop` 上挂钩，启动 1.5s 后在「数据统计」标题行右侧放置 `重置数据` 按钮：`messagebox.askyesno` 确认 → 清空控制器统计变量（`history_records/history_ids/rare_drop_records/_rare_drop_ids/_rare_drop_sources/_rare_drop_pending/_rare_drop_retry_after`）→ 清空两个 jsonl → 调用闭包 `refresh_box_counts(True)` 刷新界面。调试入口：环境变量 `TBH_RESET_SELFTEST=1` 触发程序内自检（日志 `%LOCALAPPDATA%/TBH-Auto-Synthesis/logs/reset-hook.log`）。

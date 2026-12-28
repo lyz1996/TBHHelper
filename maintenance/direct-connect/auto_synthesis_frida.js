@@ -1,6 +1,6 @@
 'use strict';
 
-var SCRIPT_BUILD_TAG = '20261228-build143-compat7';
+var SCRIPT_BUILD_TAG = '20261228-build143-compat8';
 // Frida reports the loaded PE image size for the 1.4.3 GameAssembly.dll.
 var GAME_ASSEMBLY_VERIFIED_SIZE = 120963072;
 var g_gameBuildMetadataVerified = false;
@@ -5792,9 +5792,102 @@ var GAMEPLAY_CURRENT_WAVE_MONSTERS_GETTER_RVA = 0xa6afb0;
 var g_currentWaveCacheBridge = null;
 var g_currentWaveCacheBridgeClass = null;
 
+var g_nestedManagedClassCache = {};
+var g_stageBridge143Info;
+function findNestedManagedClass(outerName, nestedName) {
+    var key = outerName + '|' + nestedName;
+    if (g_nestedManagedClassCache[key]) return g_nestedManagedClassCache[key];
+    var classCountApi = api('il2cpp_image_get_class_count', 'int', ['pointer']);
+    var classApi = api('il2cpp_image_get_class', 'pointer', ['pointer', 'int']);
+    var nestedApi = api('il2cpp_class_get_nested_types', 'pointer', ['pointer', 'pointer']);
+    var imgs = allImages();
+    for (var i = 0; i < imgs.length; i++) {
+        if (imgs[i].name !== 'Assembly-CSharp.dll') continue;
+        var count = classCountApi(imgs[i].image);
+        for (var ci = 0; ci < count; ci++) {
+            var outer = classApi(imgs[i].image, ci);
+            if (!outer || outer.isNull()) continue;
+            if (cstr(il2cpp.classGetName(outer)) !== outerName) continue;
+            if (cstr(il2cpp.classGetNamespace(outer)) !== '') continue;
+            var iter = Memory.alloc(PTR);
+            iter.writePointer(ptr(0));
+            for (var guard = 0; guard < 512; guard++) {
+                var nested = nestedApi(outer, iter);
+                if (!nested || nested.isNull()) break;
+                if (cstr(il2cpp.classGetName(nested)) === nestedName) {
+                    g_nestedManagedClassCache[key] = nested;
+                    return nested;
+                }
+            }
+        }
+    }
+    return ptr(0);
+}
+
+function stageBridge143() {
+    if (g_stageBridge143Info !== undefined) return g_stageBridge143Info;
+    // 1.4.3: StageCache/StageInfoData moved into an obfuscated container (zt.zn / zt.StageCache)
+    var manager = findNestedManagedClass('zt', 'zn');
+    if (isBadPtr(manager)) { g_stageBridge143Info = null; return null; }
+    var fields = runtimeClassFields(manager);
+    var out = {manager: manager, currentField: null, backupField: null, listField: null};
+    ['bxeg', 'bxef'].forEach(function (name) {
+        var fi = fields.fieldInfos[name];
+        if (!fi) return;
+        var ftype = cstr(il2cpp.typeGetName(il2cpp.fieldGetType(fi)));
+        if (ftype.indexOf('StageCache') < 0) return;
+        if (!out.currentField) out.currentField = fi;
+        else if (!out.backupField) out.backupField = fi;
+    });
+    var listFi = fields.fieldInfos.bxdt;
+    if (listFi) {
+        var ltype = cstr(il2cpp.typeGetName(il2cpp.fieldGetType(listFi)));
+        if (ltype.indexOf('StageCache') >= 0 && ltype.indexOf('List') >= 0) out.listField = listFi;
+    }
+    g_stageBridge143Info = (out.currentField || out.backupField) ? out : null;
+    return g_stageBridge143Info;
+}
+
+function stageCacheList143() {
+    var bridge = stageBridge143();
+    if (!bridge || !bridge.listField) throw new Error('关卡缓存列表字段版本校验失败');
+    var storage = Memory.alloc(PTR);
+    storage.writePointer(ptr(0));
+    il2cpp.fieldStaticGetValue(bridge.listField, storage);
+    var list = storage.readPointer();
+    return isBadPtr(list) ? [] : readListObjects(list, 20000);
+}
+
+function currentStageCachePointer143() {
+    var bridge = stageBridge143();
+    if (!bridge) throw new Error('当前关卡管理器类型未找到');
+    var cache = ptr(0);
+    var names = ['currentField', 'backupField'];
+    for (var i = 0; i < names.length; i++) {
+        var fi = bridge[names[i]];
+        if (!fi) continue;
+        var storage = Memory.alloc(PTR);
+        storage.writePointer(ptr(0));
+        il2cpp.fieldStaticGetValue(fi, storage);
+        var candidate = storage.readPointer();
+        if (isBadPtr(candidate)) continue;
+        cache = candidate;
+        break;
+    }
+    if (isBadPtr(cache)) throw new Error('当前关卡缓存尚未就绪');
+    var cacheClass = il2cpp.objectGetClass(cache);
+    if (cstr(il2cpp.classGetName(cacheClass)) !== 'StageCache') {
+        throw new Error('当前关卡缓存对象类型校验失败');
+    }
+    return cache;
+}
+
 function currentStageCachePointer() {
+    // 1.4.3 ships a nested zt.zn stage manager; obfuscation reuses short top-level names
+    // like "xi", so detect by the 1.4.3 layout instead of by the old class name.
+    if (stageBridge143()) return currentStageCachePointer143();
     var owner = findClassByEnumeratedName('', 'xi');
-    if (isBadPtr(owner)) throw new Error('当前关卡管理器类型未找到');
+    if (isBadPtr(owner)) return currentStageCachePointer143();
     var fields = runtimeClassFields(owner);
     if (fields.fields.bizp !== 0xa8 || !fields.fieldInfos.bizp ||
             cstr(il2cpp.typeGetName(il2cpp.fieldGetType(fields.fieldInfos.bizp))) !== 'xo.StageCache') {
@@ -5818,6 +5911,15 @@ function stageCacheByKeyFromLoadedList(stageKey) {
         stageKey = parseInt(stageKey, 10);
         if (!isFinite(stageKey) || stageKey <= 0) return ptr(0);
         phase = 'xi-class';
+        if (stageBridge143()) {
+            phase = '143-list';
+            var caches143 = stageCacheList143();
+            for (var j = 0; j < caches143.length; j++) {
+                var stage143 = readAutoBossStageInfo(caches143[j]);
+                if (stage143 && stage143.stageKey === stageKey) return caches143[j];
+            }
+            return ptr(0);
+        }
         var owner = findClassByEnumeratedName('', 'xi');
         if (isBadPtr(owner)) throw new Error('关卡缓存列表所属类型未找到');
         phase = 'xi-fields';
@@ -6186,7 +6288,14 @@ function currentStageWaveData() {
         var currentCache = currentStageCachePointer();
         var cacheClass = il2cpp.objectGetClass(currentCache);
         var cacheFields = runtimeClassFields(cacheClass);
-        if (cacheFields.fields.bizw !== 0x10) throw new Error('当前关卡数据字段版本校验失败');
+        var stageInfoFieldName143 = null;
+        for (var sfn in cacheFields.fields) {
+            if (cacheFields.fields[sfn] !== 0x10) continue;
+            var sfi = cacheFields.fieldInfos[sfn];
+            var sft = sfi ? cstr(il2cpp.typeGetName(il2cpp.fieldGetType(sfi))) : '';
+            if (sft.indexOf('StageInfoData') >= 0) { stageInfoFieldName143 = sfn; break; }
+        }
+        if (!stageInfoFieldName143) throw new Error('当前关卡数据字段版本校验失败');
         var waveCacheBridge = resolveCurrentWaveCacheBridge(cacheClass);
         var currentInfo = currentCache.add(0x10).readPointer();
         if (isBadPtr(currentInfo) || managedType(currentInfo) !== 'TaskbarHero.Data.StageInfoData') {
@@ -7326,7 +7435,7 @@ function activeStageManagerStageInfo() {
     if (synthesisBridgeProfile() !== SYNTHESIS_BRIDGE_CURRENT) return null;
     var info = classInfo('TaskbarHero', 'StageManager');
     if (isBadPtr(info.klass) || info.fields.bgwe !== 0x20 ||
-            info.fieldTypes.bgwe !== 'xo.StageCache') return null;
+            String(info.fieldTypes.bgwe || '').indexOf('StageCache') < 0) return null;
     var managers = findObjectsOfType(info.klass);
     for (var i = 0; i < managers.length; i++) {
         var manager = managers[i];
@@ -9041,8 +9150,18 @@ function readAutoBossStageInfo(cachePtr) {
     try {
         var cacheClass = il2cpp.objectGetClass(cachePtr);
         var cacheInfo = runtimeClassFields(cacheClass);
-        var stageInfoOffset = firstFieldOffset(cacheInfo.fields,
-            [synthesisBridgeProfile() === SYNTHESIS_BRIDGE_CURRENT ? 'bizw' : 'bfar']);
+        // StageCache -> StageInfoData (1.3.85: bizw/bfar, 1.4.3: bxeo); locate by type, not field name
+        var stageInfoOffset = 0;
+        var cacheFieldNames = Object.keys(cacheInfo.fields);
+        for (var ci = 0; ci < cacheFieldNames.length; ci++) {
+            var cfName = cacheFieldNames[ci];
+            if (cacheInfo.fields[cfName] !== 0x10) continue;
+            var cfInfo = cacheInfo.fieldInfos[cfName];
+            var cfType = cfInfo ? cstr(il2cpp.typeGetName(il2cpp.fieldGetType(cfInfo))) : '';
+            if (cfType.indexOf('StageInfoData') < 0) continue;
+            stageInfoOffset = 0x10;
+            break;
+        }
         if (stageInfoOffset !== 0x10) return null;
         var stageInfoPtr = cachePtr.add(stageInfoOffset).readPointer();
         if (isBadPtr(stageInfoPtr)) return null;
@@ -9052,6 +9171,26 @@ function readAutoBossStageInfo(cachePtr) {
             if (offset !== expectedOffset) throw new Error('关卡字段版本校验失败');
             return stageInfoPtr.add(offset).readS32();
         }
+        function ftype(name) {
+            var fi = info.fieldInfos[name];
+            return fi ? cstr(il2cpp.typeGetName(il2cpp.fieldGetType(fi))) : '';
+        }
+        var soulStoneItemKey = 0;
+        var soulStoneAmount = 0;
+        if (info.fields.SoulStoneItemKey === 0x94 && ftype('SoulStoneItemKey') === 'System.Int32' &&
+                info.fields.SoulStoneAmount === 0x98) {
+            soulStoneItemKey = stageInfoPtr.add(0x94).readS32();
+            soulStoneAmount = stageInfoPtr.add(0x98).readS32();
+        } else if (info.fields.SoulStoneItemKey === 0x98 && ftype('SoulStoneItemKey') === 'System.String' &&
+                info.fields.SoulStoneAmount === 0xa0) {
+            // 1.4.3: SoulStoneItemKey became a string (item key as text), SoulStoneAmount moved to 0xA0
+            var keyText = il2cppString(stageInfoPtr.add(0x98).readPointer());
+            var keyDigits = /(\d+)/.exec(String(keyText || ''));
+            soulStoneItemKey = keyDigits ? parseInt(keyDigits[1], 10) : 0;
+            soulStoneAmount = stageInfoPtr.add(0xa0).readS32();
+        } else {
+            throw new Error('灵魂石字段版本校验失败');
+        }
         return {
             stageKey: value(['StageKey'], 0x30),
             stageType: value(['STAGETYPE'], 0x40),
@@ -9059,8 +9198,8 @@ function readAutoBossStageInfo(cachePtr) {
             act: value(['Act'], 0x48),
             stageNo: value(['StageNo'], 0x4c),
             level: value(['StageLevel'], 0x50),
-            soulStoneItemKey: value(['SoulStoneItemKey'], 0x94),
-            soulStoneAmount: value(['SoulStoneAmount'], 0x98)
+            soulStoneItemKey: soulStoneItemKey,
+            soulStoneAmount: soulStoneAmount
         };
     } catch (e) {
         return null;
@@ -15526,13 +15665,17 @@ rpc.exports = {
     },
     getplaguestagecatalog: function () {
         requireCurrentGameBuild();
-        var owner = findClassByEnumeratedName('', 'xi');
-        if (isBadPtr(owner)) throw new Error('关卡缓存列表所属类型未找到');
-        var fields = runtimeClassFields(owner).fields;
-        if (fields.bizd !== 0x38) throw new Error('关卡缓存列表字段版本校验失败');
-        var staticData = il2cpp.classGetStaticFieldData(owner);
-        var list = isBadPtr(staticData) ? ptr(0) : staticData.add(fields.bizd).readPointer();
-        var caches = isBadPtr(list) ? [] : readListObjects(list, 20000);
+        var caches = null;
+        var owner = stageBridge143() ? ptr(0) : findClassByEnumeratedName('', 'xi');
+        if (!isBadPtr(owner)) {
+            var fields = runtimeClassFields(owner).fields;
+            if (fields.bizd !== 0x38) throw new Error('关卡缓存列表字段版本校验失败');
+            var staticData = il2cpp.classGetStaticFieldData(owner);
+            var list = isBadPtr(staticData) ? ptr(0) : staticData.add(fields.bizd).readPointer();
+            caches = isBadPtr(list) ? [] : readListObjects(list, 20000);
+        } else {
+            caches = stageCacheList143();
+        }
         var stages = [];
         caches.forEach(function (cache) {
             var stage = readAutoBossStageInfo(cache);

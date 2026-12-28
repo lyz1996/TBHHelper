@@ -16,11 +16,14 @@
 | 污染度 | `Plaguelands` / `PlaguelandsController` 静态字段 | 从服务器初始化回包与腐蚀回包缓存读取（`g_corrosionPollution143`） |
 | 开箱确认 / 调度 | 按 `EBoxType` 桶数量变化确认消耗，`boxInventoryMutationActive()` 会阻止腐蚀入队 | 1.4.3 宝箱队列异步刷新：整体数量下降即确认；超时按原生入口调用乐观确认并立即释放 `g_boxOpenInFlight`，腐蚀不再被开箱状态饿死 |
 | 掉落明细 | `PlayerSaveData` 本地存档采样 | 改用 `SteamInventoryAdapter.oxy()` 库存快照 delta 作为产物来源，恢复掉落记录与品质汇总写入 |
-| 桌面助手 EXE | 内嵌 2026-10-27 旧脚本 | 用 `maintenance/direct-connect/rebuild_exe.py` / `.workbuddy/tools/rebuild_exe2.py` 替换内嵌明文脚本与控制器（保持 PyInstaller TOC 结构），构建标签 `20261228-build143-compat7` |
+| 桌面助手 EXE | 内嵌 2026-10-27 旧脚本 | 用 `maintenance/direct-connect/rebuild_exe.py` / `.workbuddy/tools/rebuild_exe2.py` 替换内嵌明文脚本与控制器（保持 PyInstaller TOC 结构），构建标签 `20261228-build143-compat8` |
 | 活动记录显示（compat4 修复） | 控制器 `customer_log_text()` 白名单只放行 自动合成 / 自动开箱 / 自动存仓 / 交易船 / 战斗参数 / Steam出售 / 记录 / 自动周期，`[自动腐蚀]` 日志被静默丢弃 | 控制器白名单把未使用的「自动周期」槽位替换为「自动腐蚀」（关键词 腐蚀完成 / 腐蚀失败 / 腐蚀成功 / 本轮腐蚀），活动记录可显示腐蚀结算（含污染值前后与消耗物品明细） |
 | 启动摘要 / 污染度（compat5 修复） | 启动日志按旧字段 `corrosionMaxGrade` 打印「普通及以下」，与设置页分门别类（装备/首饰/材料/圣物各自品级上限）不一致；冷启动首轮污染度显示 `None` | `corrosionRuleSummary()` 按 `corrosionCategoryRules` 输出真实规则（如 装备≤传奇、首饰≤稀有、材料≤稀有，仅背包，间隔 5 分钟，污染阈值 300，仓库占用≥26%）；旧「类别」改名「合成类别」；`pollutionBefore` 回退缓存，仍未知时显示「未知」 |
 
 | 腐蚀后出现「无效物品」（compat6/7 修复） | 直调 `otc` 绕过了原生结果处理，服务器 `removed` 的 UID 仍留在本地 `itemSaveDatas` / 槽位列表，背包按本地槽位渲染服务器已移除的物品，显示红叉无效物品 | 结算成功后 `localSaveDropItems()` 同步清掉命中的 `ItemUniqueId`（背包/仓库/材料仓库槽位数量与 `itemSaveDatas` 记录，swap-with-last 压缩并回写 `_size`）；`purgeInvalidLocalSaveItems()` 对服务器库存（`oxy`）中已不存在、连续 15s 未出现的本地记录做 8s 节流兜底清理（含无槽位引用的孤儿记录）；清理结果输出 `[自动腐蚀] 本轮腐蚀已清理本地存档中 N 条失效物品记录…` |
+| 地图名称为空（compat8 修复） | 1.4.3 把 `StageCache`/`StageInfoData` 移入嵌套类（命名空间为空），旧脚本按顶层类名 `xi` 取静态字段恒失败，掉落记录 `mapName` 为空显示「未知地图」、账号页显示「地图信息暂不可用」 | `findNestedManagedClass('zt','zn')` 通过 `il2cpp_class_get_nested_types` 定位嵌套类，`stageBridge143()` 识别 `zt.zn` 的 `bxdt`（`List<StageCache>`）/`bxeg`/`bxef`，`StageInfoData` 按字段类型定位（0x10），`StageKey@0x30 / STAGETYPE@0x40 / STAGEDIFFICULTY@0x44 / Act@0x48 / StageNo@0x4C / StageLevel@0x50`，灵魂石字段兼容两版（1.4.3 `SoulStoneItemKey@0x98` 为 `System.String`，`SoulStoneAmount@0xA0`） |
+| 物品名称与品级（compat8 修复） | 内嵌名称表为 1.3.0 版（7110 条），缺 1.4.3 新增的 457 个物品 ID，新物品在日志/掉落记录里显示「物品编号 xxxxx」「未知品级」并被统计排除 | 从 `tbhindex.com/zh/wiki` 数据接口（`game-data`、`tbhNames`、`zh`、`gradeConstants`、`tbhVariantBaseMap`）重建名称表（7567 条，品级 10 档中文 + 槽位/类别），打包进助手；历史 `auto_synthesis_history.jsonl` / `auto_synthesis_rare_drops.jsonl` 中旧名/空品级条目按新表修正（如 `121005 蝎子毒刺`、`191004 空灵魂石 - 折磨`、`191101 灵魂石碎片`） |
+| 统计页重置（compat8 新增） | 统计只能累计，无法清零 | 控制器入口包装（`reset_hook_entry_src.py` → `build_wrapper_entry.py` 替换原始 Controller `CodeType` 常量）在「数据统计」标题行右侧放置「重置数据」按钮：确认弹窗 → 清空内存统计与两个 jsonl 存档 → 刷新界面（箱数、概率、明细归零） |
 
 ### 运行时验证（2026-12-28 二次修复）
 
@@ -30,6 +33,9 @@
 - 活动记录（compat4/5）：日志出现 `[自动腐蚀] 腐蚀完成：消耗 2 件；…；装备/罕见 次元手套×1、装备/稀有 永恒弩×1`，启动摘要显示 `自动腐蚀=开启（装备≤传奇、首饰≤稀有、材料≤稀有，仅背包，间隔5分钟，污染阈值300，仓库占用≥26%）`，与设置页一致。
 - 无效物品修复（compat6/7）：腐蚀结算后活动记录出现 `[自动腐蚀] 本轮腐蚀已清理本地存档中 2 条失效物品记录，背包不再出现无效物品。`；探针核对 `slotGhostUids: []`、`ghostCount: 0`（另 72 条无槽位引用的孤儿记录由兜底清理清空），游戏背包与装备栏不再出现红叉无效物品。
 - 游戏启动：设置页「一键开启宿主机游戏」开启后，顶部「启动游戏」即可从助手启动/重启宿主机游戏（此前该开关为关闭，点击会弹「请先选择宿主游戏/或沙盒」）。
+- 地图名称修复（compat8）：当前关卡实测 `stageKey=201420, stageType=2, difficulty=3, act=23, stageNo=20, level=90` → 「瘟疫之地 折磨 20 层」，`getgamecontext` 返回 `stageName=瘟疫之地 折磨 20 层`，掉落记录与账号页 8 个读取点恢复正常地图名。
+- 物品名称/品级（compat8）：新名称表 `total 7567, added 457, updated 11, missing_name 0`，`191004 → 空灵魂石 - 折磨/天界/MATERIAL`、`191101 → 灵魂石碎片/传奇`、`121005 → 蝎子毒刺/罕见`，未知品级不再被统计排除；历史存档迁移 `records 2638, changed 6, names 6, grades 5`。
+- 统计重置（compat8）：程序内自检切到统计页并 `invoke()` 重置按钮，`reset-hook.log` 记录 `selftest invoking reset button: 重置数据` → `statistics reset: files=2 refresh=True`，两个 jsonl 清零，统计页显示 `近24小时宝箱 0`、`累计宝箱 0`、概率表全 0、右上角出现「重置数据」按钮。
 
 新增/修改的诊断与验证脚本：`diagnose_game.py`（只读兼容检查）、`capture_corrosion_143.py`（只读腐蚀抓包）、`test_143_readonly.py` / `test_143_live.py`（只读回归 / 受控实测）、`rebuild_exe.py`（EXE 重建）。完整技术细节见 [1.4.3 适配说明](maintenance/direct-connect/README.md)。
 
@@ -43,7 +49,7 @@
 
 TaskBarHero Windows 托管助手，维护署名 **by 阿丸AWan**。当前发布版 **v1.3.85** 使用 Frida 连接正在运行的游戏进程，支持本机与 Sandboxie 多开实例，无需向游戏目录部署插件。
 
-> **兼容性状态（2026-12-28 已完成 1.4.3 重新适配）**：游戏 **Ver 1.4.3** 的 `GameAssembly.dll` 内存大小为 120963072（旧版校验值 114753536）。仓库 v1.3.85 与上游 v1.4.3 发布包内嵌的都是 2026-10-27 的旧 Frida 脚本，会在 `requireCurrentGameBuild()` 处以“当前游戏版本未校验”拒绝连接。本仓库 `maintenance/direct-connect/auto_synthesis_frida.js` 已按 1.4.3 重新映射（`20261228-build143-compat7`），并已重建桌面助手 EXE。详见 [1.4.3 适配说明](maintenance/direct-connect/README.md)。只读兼容性检查仍可用 `maintenance/direct-connect/diagnose_game.py`。
+> **兼容性状态（2026-12-28 已完成 1.4.3 重新适配）**：游戏 **Ver 1.4.3** 的 `GameAssembly.dll` 内存大小为 120963072（旧版校验值 114753536）。仓库 v1.3.85 与上游 v1.4.3 发布包内嵌的都是 2026-10-27 的旧 Frida 脚本，会在 `requireCurrentGameBuild()` 处以“当前游戏版本未校验”拒绝连接。本仓库 `maintenance/direct-connect/auto_synthesis_frida.js` 已按 1.4.3 重新映射（`20261228-build143-compat8`），并已重建桌面助手 EXE。详见 [1.4.3 适配说明](maintenance/direct-connect/README.md)。只读兼容性检查仍可用 `maintenance/direct-connect/diagnose_game.py`。
 
 **[下载 v1.3.85 Windows x64 ZIP](https://github.com/buguniaoOVO/TBHHelper/releases/download/v1.3.85/TBHHelper-v1.3.85-win-x64.zip)** · [更新公告](https://github.com/buguniaoOVO/TBHHelper/releases/tag/v1.3.85) · [使用说明](docs/QUICKSTART.md) · [介绍帖](docs/forum-post.md) · [问题反馈](https://github.com/buguniaoOVO/TBHHelper/issues)
 
