@@ -1,6 +1,6 @@
 # 二次开发说明（2026-12-28）
 
-本仓库是 [buguniaoOVO/TBHHelper](https://github.com/buguniaoOVO/TBHHelper) v1.3.85 源码快照的**二次开发衍生版本**，由 lyz1996 维护，非官方发布。原维护者署名「by 阿丸AWan / Awan」及 `LICENSE` 中的 MIT 版权声明（Copyright (c) 2026 Awan）完整保留，既有代码权利归原作者。
+本仓库是 [buguniaoOVO/TBHHelper](https://github.com/buguniaoOVO/TBHHelper) v1.3.85 源码快照的**二次开发衍生版本**，由 [Lyz515524127](https://gitee.com/Lyz515524127)（Gitee）/ [lyz1996](https://github.com/lyz1996)（GitHub）维护，非官方发布。原维护者署名「by 阿丸AWan / Awan」及 `LICENSE` 中的 MIT 版权声明（Copyright (c) 2026 Awan）完整保留，既有代码权利归原作者。
 
 本次新增内容仅为：游戏 Ver 1.4.3 的 Frida 脚本重新适配、对应的只读诊断/抓包/验证脚本、EXE 重建工具与 1.4.3 适配文档。新增代码沿用 MIT 条款；游戏道具图像、名称与第三方组件仍遵循各自版权与许可。详细更新点见根目录 `README.md`。
 
