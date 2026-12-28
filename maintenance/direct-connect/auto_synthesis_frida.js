@@ -1,6 +1,6 @@
 'use strict';
 
-var SCRIPT_BUILD_TAG = '20261228-build143-compat5';
+var SCRIPT_BUILD_TAG = '20261228-build143-compat7';
 // Frida reports the loaded PE image size for the 1.4.3 GameAssembly.dll.
 var GAME_ASSEMBLY_VERIFIED_SIZE = 120963072;
 var g_gameBuildMetadataVerified = false;
@@ -6572,6 +6572,105 @@ function finishInventoryScan(rows, startedAt) {
     return rows;
 }
 
+// Game 1.4.3: corrosion is submitted through SteamInventoryAdapter.otc directly,
+// which bypasses the native result handler that normally prunes the local save.
+// Without pruning, server-removed items stay in PlayerSaveData (bag/stash slot
+// entries + itemSaveDatas) and the UI renders them as "无效物品" (invalid item).
+// Drop confirmed-removed items from every local save list once the server
+// acknowledges them, and periodically purge local rows that no longer exist in
+// the server-authoritative Steam inventory (oxy()).
+function localSaveDropItems(uids, reason) {
+    var set = {};
+    (uids || []).forEach(function (uid) {
+        uid = String(uid == null ? '' : uid);
+        if (uid && uid !== '0') set[uid] = true;
+    });
+    if (!Object.keys(set).length) return 0;
+    var player = findPlayerSaveData();
+    if (isObviouslyInvalidPtr(player)) return 0;
+    var playerInfo = classInfo('TaskbarHero', 'PlayerSaveData');
+    var pfields = playerInfo.fields || {};
+    var dropped = 0;
+    [['inventorySaveDatas', 'InventorySaveData'],
+     ['stashSaveDatas', 'StashSaveData'],
+     ['materialStashSaveDatas', 'MaterialStashSaveData']].forEach(function (pair) {
+        if (pfields[pair[0]] == null) return;
+        var list = player.add(pfields[pair[0]]).readPointer();
+        if (isObviouslyInvalidPtr(list)) return;
+        var info = classInfo('TaskbarHero.EasySaveData', pair[1]);
+        var uidOffset = firstFieldOffset(info.fields, ['ItemUniqueId', 'itemUniqueId', 'UniqueId', 'uniqueId']);
+        var quantityOffset = firstFieldOffset(info.fields, ['Quantity', 'quantity']);
+        if (uidOffset == null) return;
+        readListObjects(list).forEach(function (row) {
+            var uid = readU64Text(row.add(uidOffset));
+            if (!set[uid]) return;
+            row.add(uidOffset).writeU64(0);
+            if (quantityOffset != null) {
+                try { row.add(quantityOffset).writeS32(0); } catch (e) {}
+            }
+            dropped++;
+        });
+    });
+    if (pfields.itemSaveDatas != null) {
+        var itemList = player.add(pfields.itemSaveDatas).readPointer();
+        if (!isObviouslyInvalidPtr(itemList)) {
+            var arr = itemList.add(0x10).readPointer();
+            var size = itemList.add(0x18).readS32();
+            if (!isObviouslyInvalidPtr(arr) && size > 0 && size < 200000) {
+                var itemInfo = classInfo('TaskbarHero.EasySaveData', 'ItemSaveData');
+                var uniqueOffset = firstFieldOffset(itemInfo.fields, ['UniqueId', 'uniqueId']);
+                var write = 0;
+                for (var i = 0; i < size; i++) {
+                    var item = arr.add(0x20 + i * PTR).readPointer();
+                    if (isObviouslyInvalidPtr(item)) continue;
+                    var itemUid = uniqueOffset == null ? '0' : readU64Text(item.add(uniqueOffset));
+                    if (set[itemUid]) { dropped++; continue; }
+                    if (write !== i) arr.add(0x20 + write * PTR).writePointer(item);
+                    write++;
+                }
+                for (var z = write; z < size; z++) arr.add(0x20 + z * PTR).writePointer(ptr(0));
+                itemList.add(0x18).writeS32(write);
+            }
+        }
+    }
+    if (dropped > 0) log('已清除本地存档中的 ' + dropped + ' 条物品记录（' + (reason || '服务器已移除') + '）。');
+    return dropped;
+}
+
+var g_invalidLocalSeen = {};
+var g_invalidLocalFirstSeen = {};
+var g_invalidLocalPurgeAt = 0;
+
+function purgeInvalidLocalSaveItems(invalidNow) {
+    var now = Date.now();
+    // remember first-seen time so transient oxy() gaps never delete a real item
+    Object.keys(invalidNow || {}).forEach(function (uid) {
+        if (!g_invalidLocalFirstSeen[uid]) g_invalidLocalFirstSeen[uid] = now;
+    });
+    Object.keys(g_invalidLocalFirstSeen).forEach(function (uid) {
+        if (!invalidNow || !invalidNow[uid]) delete g_invalidLocalFirstSeen[uid];
+    });
+    g_invalidLocalSeen = invalidNow || {};
+    if (now - g_invalidLocalPurgeAt < 8000) return 0;
+    g_invalidLocalPurgeAt = now;
+    var runtimeCache = g_lastRuntimeItemCache || {};
+    if (String(runtimeCache.source || '').indexOf('oxy') < 0) return 0;
+    var cutoff = now - 15000;
+    var ready = [];
+    Object.keys(g_invalidLocalFirstSeen).forEach(function (uid) {
+        if (g_invalidLocalFirstSeen[uid] <= cutoff) ready.push(uid);
+    });
+    if (!ready.length) return 0;
+    var dropped = localSaveDropItems(ready, '服务器库存不存在该物品');
+    if (dropped > 0) {
+        ready.forEach(function (uid) {
+            delete g_invalidLocalFirstSeen[uid];
+            delete g_recentlyConsumedUids[uid];
+        });
+    }
+    return dropped;
+}
+
 function scanInventory() {
     var startedAt = Date.now();
     var player = findPlayerSaveData();
@@ -6594,6 +6693,7 @@ function scanInventory() {
     g_lastItemSaveUidSet = {};
     g_lastItemSaveFields = Object.keys(itemInfo.fields || {});
     var seenItemSaveUids = {};
+    var invalidLocalNow = {};
     var placedUids = Object.keys(sources || {});
     g_lastPlacedUidSet = {};
     g_lastPlacedQuantityByUid = {};
@@ -6676,6 +6776,10 @@ function scanInventory() {
                 placed: placed.length > 0,
                 sources: placed
             };
+            // local save row missing from the server inventory (oxy()): either a
+            // slotted "无效物品" ghost or an orphan left behind by earlier direct
+            // submissions. Only purged once it stays missing and is not equipped.
+            if (!hasRuntimeInfo && !row.equipped && !row.serverPending) invalidLocalNow[uid] = true;
             if (row.placed) {
                 placedDiagnostics.placedItemSaveRows++;
                 placedDiagnostics.byItemKeyPrefix[itemKeyPrefix] = (placedDiagnostics.byItemKeyPrefix[itemKeyPrefix] || 0) + 1;
@@ -6731,6 +6835,8 @@ function scanInventory() {
     g_lastItemSaveUidSet = seenItemSaveUids;
     placedDiagnostics.candidateRows = rows.length;
     g_lastPlacedDiagnostics = placedDiagnostics;
+    try { purgeInvalidLocalSaveItems(invalidLocalNow); }
+    catch (purgeError) { pushScanError('invalid-local-purge', purgeError, {}); }
     return finishInventoryScan(rows, startedAt);
 }
 
@@ -15251,6 +15357,19 @@ function finishCorrosionBatch(item) {
     if (!response.success) g_corrosionBatchActive = false;
     if (response.success) {
         g_corrosionCount++;
+        // 1.4.3 direct otc skips the native result handler, so prune the
+        // server-removed items from the local save before the next scan; else
+        // the bag keeps rendering them as "无效物品".
+        try {
+            var removedUids = (response.removed || []).slice();
+            (response.consumed || []).forEach(function (row) {
+                if (removedUids.indexOf(String(row.uid)) < 0) removedUids.push(String(row.uid));
+            });
+            var dropped = localSaveDropItems(removedUids, '自动腐蚀结算');
+            if (dropped > 0) corrosionLog('本轮腐蚀已清理本地存档中 ' + dropped + ' 条失效物品记录，背包不再出现无效物品。');
+        } catch (dropError) {
+            log('腐蚀后清理本地物品记录失败：' + chineseError(dropError));
+        }
         // Close the batch so the minimum-interval throttle applies to the next
         // round instead of corrosionThresholdAllows() short-circuiting on a
         // stale g_corrosionBatchActive flag.
