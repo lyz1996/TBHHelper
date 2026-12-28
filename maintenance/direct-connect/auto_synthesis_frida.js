@@ -1,6 +1,6 @@
 'use strict';
 
-var SCRIPT_BUILD_TAG = '20261228-build143-compat3';
+var SCRIPT_BUILD_TAG = '20261228-build143-compat5';
 // Frida reports the loaded PE image size for the 1.4.3 GameAssembly.dll.
 var GAME_ASSEMBLY_VERIFIED_SIZE = 120963072;
 var g_gameBuildMetadataVerified = false;
@@ -14174,7 +14174,7 @@ function startLoop(configJson) {
         log('后台功能已启动：合成=' + (g_synthesisEnabled ? '开启' : '关闭') +
             '，自动开箱=' + (g_autoOpenBoxes ? '开启' : '关闭') +
             '，自动腐蚀=' + (g_autoCorrosionEnabled ? '开启' : '关闭') +
-            '（' + gradeZh(g_corrosionMaxGrade) + '及以下，' + (g_corrosionIncludeStash ? '背包和仓库' : '仅背包') + '）' +
+            '（' + corrosionRuleSummary() + '）' +
             '，自动存仓=' + (g_autoDepositUnsynthable ? '开启' : '关闭') +
             '，自动交易船=' + (g_autoTradeShipEnabled ? '开启' : '关闭') +
             '（最低价 ¥' + g_tradeShipMinPriceCny.toFixed(2) + '）' +
@@ -14186,7 +14186,7 @@ function startLoop(configJson) {
             '，内存清理=' + (g_memoryCleanEnabled ? '开启' : '关闭') +
             '，合成忽略=' + g_synthesisIgnoreItemIds.length + ' 项' +
             '，额外存仓=' + g_extraDepositItemIds.length + ' 项' +
-            '，类别[装备=' + (g_categories.equipment ? '开' : '关') +
+            '，合成类别[装备=' + (g_categories.equipment ? '开' : '关') +
             '，首饰=' + (g_categories.accessory ? '开' : '关') +
             '，材料=' + (g_categories.material ? '开' : '关') + ']' +
             '，仅同等级=' + (g_sameLevelSynthesis ? '开启' : '关闭') +
@@ -14841,6 +14841,21 @@ function rejectCorrosionUid(uid, reason, retryMs) {
     return state;
 }
 
+function corrosionRuleSummary() {
+    var names = {equipment: '装备', accessory: '首饰', material: '材料', relic: '圣物'};
+    var parts = [];
+    ['equipment', 'accessory', 'material', 'relic'].forEach(function (key) {
+        var rule = g_corrosionCategoryRules[key];
+        if (!rule || rule.enabled !== true) return;
+        parts.push(names[key] + '≤' + gradeZh(rule.maxGrade));
+    });
+    var rules = parts.length ? parts.join('、') : '未启用任何类别';
+    return rules + '，' + (g_corrosionIncludeStash ? '背包和仓库' : '仅背包') +
+        '，间隔' + Math.max(1, Math.round(g_corrosionMinimumIntervalMs / 60000)) + '分钟' +
+        '，污染阈值' + g_corrosionPollutionThreshold +
+        '，仓库占用≥' + g_corrosionWarehouseThresholdPercent + '%';
+}
+
 function corrosionCandidate(row, includeRetryableRejections) {
     if (!row || !row.runtimeInfo || !row.placed || row.equipped ||
             row.serverPending || row.deletedInServer || row.temporaryBlocked) return false;
@@ -15186,6 +15201,7 @@ function processCorrosionBatch(item) {
     } catch (e) {}
     var pollutionBefore = null;
     try { pollutionBefore = readCorrosionPollution(bridge); } catch (pollutionReadError) {}
+    if (pollutionBefore == null && g_corrosionPollution143 >= 0) pollutionBefore = g_corrosionPollution143;
     g_corrosionPending = {eventId: String(Process.id) + '-corrosion-' + Date.now(),
         items: selected, at: Date.now(), pollutionBefore: pollutionBefore,
         pollutionGain: null, response: null};
@@ -15213,7 +15229,7 @@ function finishCorrosionBatch(item) {
     response.type = 'auto_corrosion_result';
     response.eventId = pending.eventId;
     response.confirmedAt = Date.now();
-    response.pollutionBefore = pending.pollutionBefore;
+    response.pollutionBefore = pending.pollutionBefore != null ? pending.pollutionBefore : '未知';
     response.pollutionGain = pending.pollutionGain;
     response.consumedCount = response.consumed.reduce(function (n, row) {return n + row.count;}, 0);
     var retryCount = 0;
