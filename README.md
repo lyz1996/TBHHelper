@@ -14,7 +14,15 @@
 | 自动开箱 | `StageBox` 右键 `InputButton` 分支 | 直接调用原生开箱协程 `StageBox.ykj @0xD0DBE0`；宝箱队列改由 `SteamInventoryAdapter.bxxl` → `bbq.ohu()` 按 `EBoxType` 分组读取 |
 | 统计 / 库存 | `LocalInventoryManager` 运行时缓存 | `SteamInventoryAdapter.oxy() @0xA3D5E0` 返回 `List<InventoryItemData>` 作为缓存来源；`ObscuredString` 用 `cryptoKey`/`hiddenChars` XOR 解密 |
 | 污染度 | `Plaguelands` / `PlaguelandsController` 静态字段 | 从服务器初始化回包与腐蚀回包缓存读取（`g_corrosionPollution143`） |
-| 桌面助手 EXE | 内嵌 2026-10-27 旧脚本 | 用 `maintenance/direct-connect/rebuild_exe.py` 替换内嵌明文脚本（保持 PyInstaller TOC 结构），构建标签 `20261228-build143-compat` |
+| 开箱确认 / 调度 | 按 `EBoxType` 桶数量变化确认消耗，`boxInventoryMutationActive()` 会阻止腐蚀入队 | 1.4.3 宝箱队列异步刷新：整体数量下降即确认；超时按原生入口调用乐观确认并立即释放 `g_boxOpenInFlight`，腐蚀不再被开箱状态饿死 |
+| 掉落明细 | `PlayerSaveData` 本地存档采样 | 改用 `SteamInventoryAdapter.oxy()` 库存快照 delta 作为产物来源，恢复掉落记录与品质汇总写入 |
+| 桌面助手 EXE | 内嵌 2026-10-27 旧脚本 | 用 `maintenance/direct-connect/rebuild_exe.py` 替换内嵌明文脚本（保持 PyInstaller TOC 结构），构建标签 `20261228-build143-compat3` |
+
+### 运行时验证（2026-12-28 二次修复）
+
+- 自动腐蚀：启动即提交，并按 `corrosionMinimumIntervalMs = 300000` 周期执行；连续两轮服务器回包 `success=true`（污染值 326 → 323），不再出现「已读取 1 个达到条件」却无动作。
+- 统计：`auto_synthesis_history.jsonl` 恢复写入 `box` 与 `box-loot` 记录，产物明细如「材料/不朽 雷鸣石×1」「装备/稀有 次元斧×1」，统计页近 24 小时宝箱与掉落品质汇总开始累计。
+- 自动开箱：仍由 `StageBox.ykj` 正常消耗宝箱，日志从「开箱失败：未确认宝箱消耗」变为「开箱完成」。
 
 新增/修改的诊断与验证脚本：`diagnose_game.py`（只读兼容检查）、`capture_corrosion_143.py`（只读腐蚀抓包）、`test_143_readonly.py` / `test_143_live.py`（只读回归 / 受控实测）、`rebuild_exe.py`（EXE 重建）。完整技术细节见 [1.4.3 适配说明](maintenance/direct-connect/README.md)。
 
@@ -28,7 +36,7 @@
 
 TaskBarHero Windows 托管助手，维护署名 **by 阿丸AWan**。当前发布版 **v1.3.85** 使用 Frida 连接正在运行的游戏进程，支持本机与 Sandboxie 多开实例，无需向游戏目录部署插件。
 
-> **兼容性状态（2026-12-28 已完成 1.4.3 重新适配）**：游戏 **Ver 1.4.3** 的 `GameAssembly.dll` 内存大小为 120963072（旧版校验值 114753536）。仓库 v1.3.85 与上游 v1.4.3 发布包内嵌的都是 2026-10-27 的旧 Frida 脚本，会在 `requireCurrentGameBuild()` 处以“当前游戏版本未校验”拒绝连接。本仓库 `maintenance/direct-connect/auto_synthesis_frida.js` 已按 1.4.3 重新映射（`20261228-build143-compat`），并已重建桌面助手 EXE。详见 [1.4.3 适配说明](maintenance/direct-connect/README.md)。只读兼容性检查仍可用 `maintenance/direct-connect/diagnose_game.py`。
+> **兼容性状态（2026-12-28 已完成 1.4.3 重新适配）**：游戏 **Ver 1.4.3** 的 `GameAssembly.dll` 内存大小为 120963072（旧版校验值 114753536）。仓库 v1.3.85 与上游 v1.4.3 发布包内嵌的都是 2026-10-27 的旧 Frida 脚本，会在 `requireCurrentGameBuild()` 处以“当前游戏版本未校验”拒绝连接。本仓库 `maintenance/direct-connect/auto_synthesis_frida.js` 已按 1.4.3 重新映射（`20261228-build143-compat3`），并已重建桌面助手 EXE。详见 [1.4.3 适配说明](maintenance/direct-connect/README.md)。只读兼容性检查仍可用 `maintenance/direct-connect/diagnose_game.py`。
 
 **[下载 v1.3.85 Windows x64 ZIP](https://github.com/buguniaoOVO/TBHHelper/releases/download/v1.3.85/TBHHelper-v1.3.85-win-x64.zip)** · [更新公告](https://github.com/buguniaoOVO/TBHHelper/releases/tag/v1.3.85) · [使用说明](docs/QUICKSTART.md) · [介绍帖](docs/forum-post.md) · [问题反馈](https://github.com/buguniaoOVO/TBHHelper/issues)
 

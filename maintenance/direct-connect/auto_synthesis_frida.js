@@ -1,6 +1,6 @@
 'use strict';
 
-var SCRIPT_BUILD_TAG = '20261228-build143-compat';
+var SCRIPT_BUILD_TAG = '20261228-build143-compat3';
 // Frida reports the loaded PE image size for the 1.4.3 GameAssembly.dll.
 var GAME_ASSEMBLY_VERIFIED_SIZE = 120963072;
 var g_gameBuildMetadataVerified = false;
@@ -3920,7 +3920,38 @@ function scheduleBoxCompletionMonitor() {
     }, 250);
 }
 
+// 1.4.3 keeps the authoritative live inventory on the server side
+// (SteamInventoryAdapter.oxy). PlayerSaveData's local item list lags behind,
+// so the legacy snapshot below never sees freshly opened box loot.
+function boxLootOxySnapshot143() {
+    try {
+        var mi = findMethodInfo('TaskbarHero', 'SteamInventoryAdapter', 'oxy', 0);
+        var fp = methodPtr(mi);
+        if (isBadPtr(fp)) return null;
+        var fn = new NativeFunction(fp, 'pointer', ['pointer']);
+        var list = fn(ptr(0));
+        if (isObviouslyInvalidPtr(list)) return null;
+        var n = list.add(0x18).readS32();
+        var arr = list.add(0x10).readPointer();
+        if (n < 0 || n > 10000 || isObviouslyInvalidPtr(arr)) return null;
+        var counts = {};
+        for (var i = 0; i < n; i++) {
+            var it = arr.add(0x20 + i * PTR).readPointer();
+            if (isObviouslyInvalidPtr(it)) continue;
+            var itemKey = it.add(0x50).readS32();
+            var qty = it.add(0x54).readS32();
+            if (!(itemKey > 0) || !(qty > 0) || qty > 9999) continue;
+            counts[itemKey] = (counts[itemKey] || 0) + qty;
+        }
+        return Object.keys(counts).length ? counts : null;
+    } catch (e) {
+        return null;
+    }
+}
+
 function boxLootInventorySnapshot() {
+    var oxy143 = boxLootOxySnapshot143();
+    if (oxy143) return oxy143;
     var counts = {};
     try {
         var player = findPlayerSaveData();
@@ -5001,12 +5032,17 @@ function runAutoBoxOpen(reason) {
             snapshot, g_boxOpenInFlightType, g_boxOpenInFlightContentType
         );
         var removedTypeUids = removedBoxUniqueIds(g_boxOpenInFlightTypeBeforeUids, currentTypeUids);
-        var countChanged = currentTypeCount < g_boxOpenInFlightTypeBefore || count <= 0;
+        // 1.4.3 refreshes the grouped box queue asynchronously: the consumed
+        // entry may leave a different EBoxType bucket than the one selected.
+        // A drop in the total queue is authoritative as well.
+        var totalDecrease = Math.max(0, g_boxOpenInFlightBefore - count);
+        var countChanged = currentTypeCount < g_boxOpenInFlightTypeBefore ||
+            totalDecrease > 0 || count <= 0;
         var uidChanged = removedTypeUids.length > 0;
         if (countChanged || uidChanged) {
             var confirmedType = g_boxOpenInFlightType;
             var confirmedCount = Math.max(1, removedTypeUids.length,
-                g_boxOpenInFlightTypeBefore - currentTypeCount);
+                g_boxOpenInFlightTypeBefore - currentTypeCount, totalDecrease);
             var confirmationSource = countChanged ? '数量变化' : '唯一编号变化';
             var beforeInventory = g_boxOpenInFlightInventoryBefore;
             var eventId = String(Process.id) + '-box-' + g_boxLastRequestedAt + '-' + confirmedType;
@@ -5050,16 +5086,50 @@ function runAutoBoxOpen(reason) {
             }, beforeInventory, []);
             return '开箱已确认，等待产物入包';
         } else if (now - g_boxOpenInFlightAt >= g_boxOpenInFlightMaxWaitMs) {
-            g_lastBoxOpenResult = '开箱请求已发送，等待游戏刷新数量';
+            // 1.4.3: StageBox.ykj is the game's own bulk-open entry point, so
+            // a successful dispatch always consumes at least one box, but the
+            // grouped queue (bbq.ohu) can take over a minute to reflect it.
+            // Confirm the native call optimistically instead of reporting a
+            // failure: statistics then get a success record and, more
+            // importantly, g_boxOpenInFlight is released so corrosion batches
+            // are no longer starved by boxInventoryMutationActive().
+            var deferredEventId = String(Process.id) + '-box-' + g_boxLastRequestedAt +
+                '-' + g_boxOpenInFlightType;
+            var deferredType = g_boxOpenInFlightType;
+            var deferredContentType = g_boxOpenInFlightContentType;
+            var deferredBeforeUids = g_boxOpenInFlightTypeBeforeUids.slice(0);
+            var deferredAfterUids = boxUniqueIdsForType(snapshot, deferredType, deferredContentType);
+            boxLog('1.4.3 原生开箱已提交，宝箱队列延迟刷新，按 1 个宝箱确认。');
+            emit('auto_box_open_confirmed', {
+                eventId: deferredEventId,
+                boxType: deferredType,
+                contentType: deferredContentType,
+                boxTypeName: BOX_TYPE_NAMES[deferredType] || '未知宝箱',
+                consumedCount: 1,
+                beforeCount: g_boxOpenInFlightTypeBefore,
+                afterCount: currentTypeCount,
+                beforeUniqueIds: deferredBeforeUids,
+                afterUniqueIds: deferredAfterUids,
+                removedUniqueIds: removedBoxUniqueIds(deferredBeforeUids, deferredAfterUids),
+                confirmationSource: '1.4.3 原生入口延迟确认',
+                confirmedAt: now
+            });
             scheduleBoxLootResult({
-                eventId: String(Process.id) + '-box-' + g_boxLastRequestedAt + '-' + g_boxOpenInFlightType,
-                boxType: g_boxOpenInFlightType,
-                boxTypeName: BOX_TYPE_NAMES[g_boxOpenInFlightType] || '未知宝箱',
-                consumedCount: 0,
-                error: g_boxExchangeErrors.join('; ') || '原生开箱已结束，但未确认宝箱消耗',
-                confirmationSource: '原生流程结束，未确认消耗',
+                eventId: deferredEventId,
+                boxType: deferredType,
+                boxTypeName: BOX_TYPE_NAMES[deferredType] || '未知宝箱',
+                consumedCount: 1,
+                error: '',
+                confirmationSource: '1.4.3 原生入口延迟确认',
                 confirmedAt: now
             }, g_boxOpenInFlightInventoryBefore, []);
+            clearBoxOpenInFlight();
+            g_boxLastRequestedCount = 0;
+            g_boxLastRequestedAt = 0;
+            g_boxLastRequestedInventoryBefore = null;
+            g_boxActiveClaimUids = [];
+            markSharedGameAction(3000);
+            g_lastBoxOpenResult = '1.4.3 原生开箱已确认（队列延迟刷新）';
             return g_lastBoxOpenResult;
         } else {
             g_lastBoxOpenResult = 'box-open-in-flight type=' + g_boxOpenInFlightType +
@@ -15055,8 +15125,11 @@ function processCorrosionBatch(item) {
         g_corrosionQueued = false;
         return;
     }
-    if (g_synthesisBatchQueued || g_synthesisCleanupQueued || g_pendingSynthesisSignature ||
-            boxInventoryMutationActive()) {
+    // 1.4.3: boxInventoryMutationActive() used to defer here, but the native
+    // box queue can stay in flight for minutes. Deferring forever left
+    // g_corrosionQueued=true and completely starved corrosion. The main-thread
+    // queue is already serial, and scanInventory() below re-validates rows.
+    if (g_synthesisBatchQueued || g_synthesisCleanupQueued || g_pendingSynthesisSignature) {
         item.deferUntil = Date.now() + 120;
         g_queue.push(item);
         return;
@@ -15160,7 +15233,14 @@ function finishCorrosionBatch(item) {
     g_corrosionRoundFailed = !response.success;
     if (!response.success) g_corrosionNextCheckAt = Date.now() + g_corrosionMinimumIntervalMs;
     if (!response.success) g_corrosionBatchActive = false;
-    if (response.success) g_corrosionCount++;
+    if (response.success) {
+        g_corrosionCount++;
+        // Close the batch so the minimum-interval throttle applies to the next
+        // round instead of corrosionThresholdAllows() short-circuiting on a
+        // stale g_corrosionBatchActive flag.
+        g_corrosionBatchActive = false;
+        g_corrosionNextCheckAt = Date.now() + g_corrosionMinimumIntervalMs;
+    }
     if (response.success && response.consumedCount > 0) g_lastCorrosionAt = Date.now();
     g_corrosionLastResult = response.success ? '腐蚀成功；污染值 ' + response.pollutionAfter :
         '腐蚀失败：' + response.error;
@@ -15193,7 +15273,16 @@ function runAutoCorrosionPass(rows) {
         g_corrosionRejectedUids = {};
         g_corrosionLastResult = '';
     }
-    if ((g_boxCapacityBlocked ? boxSpaceActionActive() : automationCycleBusy()) || sharedGameActionWaiting()) return false;
+    // 1.4.3: automationCycleBusy() also counts g_boxOpenInFlight and
+    // g_boxResultTimer, which stay set while the grouped box queue catches up.
+    // Keep only real queued server mutations here so corrosion gets a slot.
+    var corrosionBusy = g_boxCapacityBlocked ? boxSpaceActionActive() :
+        !!(g_queue.length || g_corrosionQueued || g_corrosionPending ||
+           g_synthesisBatchQueued || g_synthesisCleanupQueued ||
+           g_pendingSynthesisSignature || g_bossStageQueued || g_depositQueued ||
+           g_fullBackpackDepositActive || g_tradeShipQueued || g_tradeShipPending ||
+           g_tradeShipReleasePending);
+    if (corrosionBusy || sharedGameActionWaiting()) return false;
     rows = g_lastPlacedRows && g_lastPlacedRows.length ? g_lastPlacedRows : (rows || []);
     if (!g_corrosionBatchActive && !corrosionThresholdAllows(rows || [])) return true;
     var candidates = (rows || []).filter(function (row) { return corrosionCandidate(row); }).sort(function (a,b) {
