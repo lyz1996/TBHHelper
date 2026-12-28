@@ -12,7 +12,7 @@ using System.Diagnostics;
 [assembly: AssemblyTitle("TBH助手")]
 [assembly: AssemblyDescription("TBH助手")]
 [assembly: AssemblyProduct("TBH助手")]
-[assembly: AssemblyCompany("Awan")]
+[assembly: AssemblyCompany("yumizhou")]
 [assembly: AssemblyVersion("1.3.65.0")]
 [assembly: AssemblyFileVersion("1.3.65.0")]
 

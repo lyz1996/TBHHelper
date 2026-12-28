@@ -2582,10 +2582,10 @@ def _build_ui(self):
     self.header_links = ttk.Frame(title_box, style='TFrame')
     self.header_links.grid(row=1, column=1, sticky='w', padx=(14, 0))
     self.github_release_button = ttk.Button(self.header_links, text='GitHub 发布页', style='Utility.TButton',
-        command=lambda: self._open_external_link('https://github.com/buguniaoOVO/TBHHelper/releases/latest'))
+        command=lambda: self._open_external_link('https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/latest'))
     self.github_release_button.pack(side='left', padx=(0, 5))
-    self.sponsor_button = ttk.Button(self.header_links, text='♥ 赞助', style='Sponsor.TButton',
-        command=lambda: self._open_external_link('https://afdian.com/a/Awan0v0?utm_source=copylink&utm_medium=link'))
+    self.sponsor_button = ttk.Button(self.header_links, text='♥ 支持', style='Sponsor.TButton',
+        command=lambda: self._open_external_link('https://ifdian.net/a/yumizhou'))
     self.sponsor_button.pack(side='left')
 
     top_tools = ttk.Frame(header, style='TFrame')
@@ -3459,7 +3459,7 @@ def _build_ui(self):
         command=lambda: self.check_github_update(manual=True))
     self.update_check_button.pack(side='left')
     ttk.Button(update_actions, text='打开发布页', style='Utility.TButton',
-        command=lambda: self._open_external_link('https://github.com/buguniaoOVO/TBHHelper/releases/latest')).pack(side='left', padx=7)
+        command=lambda: self._open_external_link('https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/latest')).pack(side='left', padx=7)
     self.update_status_var = tk.StringVar(value='尚未检测')
     ttk.Label(update_body, textvariable=self.update_status_var, style='PanelMuted.TLabel',
         wraplength=1000).pack(anchor='w', pady=(8, 0))
@@ -4104,7 +4104,7 @@ def _build_ui(self):
     ttk.Label(footer, textvariable=self.footer_status_var, style='PanelMuted.TLabel').grid(row=0, column=0, sticky='w')
     footer_right = ttk.Frame(footer, style='Panel.TFrame')
     footer_right.grid(row=0, column=1, sticky='e')
-    ttk.Label(footer_right, text='TBH助手 · v' + str(APP_VERSION) + '  by 阿丸AWan', style='PanelMuted.TLabel').pack(side='left')
+    ttk.Label(footer_right, text='TBH助手 · v' + str(APP_VERSION) + '  by yumizhou', style='PanelMuted.TLabel').pack(side='left')
 
     self._current_ui_page = None
     self._ui_select_page('overview')
@@ -4174,7 +4174,7 @@ def _build_ui(self):
                 # endpoint is limited to 60 requests/hour per IP and returns
                 # 403 for users behind a shared address.
                 request = urllib.request.Request(
-                    'https://github.com/buguniaoOVO/TBHHelper/releases.atom',
+                    'https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases.atom',
                     headers={'User-Agent': 'TBHHelper', 'Accept': 'application/atom+xml'})
                 with urllib.request.urlopen(request, timeout=15) as response:
                     content = response.read(1024 * 1024 + 1)
@@ -4186,7 +4186,7 @@ def _build_ui(self):
                     links = entry.findall('atom:link', namespace)
                     link = next((item for item in links if item.get('rel', 'alternate') == 'alternate'), None)
                     url = str(link.get('href') or '') if link is not None else ''
-                    prefix = 'https://github.com/buguniaoOVO/TBHHelper/releases/tag/'
+                    prefix = 'https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/tag/'
                     if not url.startswith(prefix):
                         continue
                     tag = url[len(prefix):]
@@ -4246,7 +4246,7 @@ def _build_ui(self):
                     parent=self)
                 if answer:
                     self._open_external_link(str(release.get('html_url') or
-                        'https://github.com/buguniaoOVO/TBHHelper/releases/latest'))
+                        'https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/latest'))
 
             try:
                 self.after(0, apply)

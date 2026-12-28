@@ -9,7 +9,7 @@ import tempfile
 import zlib
 from pathlib import Path
 
-BUILD_VERSION = '1.3.85'
+BUILD_VERSION = '1.4.3.8'
 
 
 def main() -> int:
@@ -61,10 +61,10 @@ def main() -> int:
         stub.write_bytes(rebuilt[:archive_base])
         resource_command = [str(builder_path.parent / "rcedit-x64.exe"), str(stub),
                             "--set-icon", str(builder_path.parent / "tbh-brand.ico"),
-                            "--set-file-version", BUILD_VERSION + '.0', "--set-product-version", BUILD_VERSION + '.0']
+                            "--set-file-version", BUILD_VERSION, "--set-product-version", BUILD_VERSION]
         for key, value in {"FileDescription": "TBH助手", "ProductName": "TBH助手",
                            "InternalName": "TBHHelper", "OriginalFilename": "TBH助手.exe",
-                           "CompanyName": "阿丸AWan", "LegalCopyright": "by 阿丸AWan"}.items():
+                           "CompanyName": "yumizhou", "LegalCopyright": "by yumizhou"}.items():
             resource_command.extend(("--set-version-string", key, value))
         subprocess.run(resource_command, check=True)
         rebuilt = stub.read_bytes() + overlay

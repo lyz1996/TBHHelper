@@ -109,7 +109,7 @@ public class MainGUI
 extends JFrame {
     private static final String OFFICIAL_RELEASES_URL = "https://github.com/buguniaoOVO/TBHHelper/releases/latest";
     private static final String OFFICIAL_QQ_GROUP_URL = "https://qm.qq.com/q/a4N90riKrY";
-    private static final String OPTIONAL_SPONSOR_URL = "https://afdian.com/a/Awan0v0?utm_source=copylink&utm_medium=link";
+    private static final String OPTIONAL_SPONSOR_URL = "https://ifdian.net/a/yumizhou";
     private interface AutomationAction { void execute() throws InterruptedException; }
     private static final class AutomationJob {
         final String key;
@@ -449,7 +449,7 @@ extends JFrame {
         version.setFont(scaledFont("Microsoft YaHei UI", Font.PLAIN, 11));
         JPanel credits = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         credits.setOpaque(false);
-        JLabel signature = new JLabel("by Awan");
+        JLabel signature = new JLabel("by yumizhou");
         signature.setFont(scaledFont("Segoe UI", Font.ITALIC, 12));
         signature.setForeground(new Color(93, 106, 124));
         credits.add(version);
@@ -597,7 +597,7 @@ extends JFrame {
         JPanel details = new JPanel();
         details.setOpaque(false);
         details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
-        JLabel freeNotice = new JLabel("TBH助手免费下载和使用。Awan维护代码已在 GitHub 开源。");
+        JLabel freeNotice = new JLabel("TBH助手免费下载和使用。yumizhou维护代码已在 GitHub 开源。");
         freeNotice.setForeground(warningRed);
         freeNotice.setFont(scaledFont("Microsoft YaHei UI", Font.PLAIN, 12));
         freeNotice.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -633,7 +633,7 @@ extends JFrame {
         JButton qq = this.createCommunityButton("QQ群", new CommunityIcon(CommunityIcon.QQ,
                 new Color(54, 91, 139)), TEXT_COLOR, "加入群聊【Awan的助手群】", OFFICIAL_QQ_GROUP_URL);
         JButton sponsor = this.createCommunityButton("赞助", new CommunityIcon(CommunityIcon.HEART,
-                new Color(224, 75, 75)), new Color(115, 48, 48), "自愿赞助 Awan", OPTIONAL_SPONSOR_URL);
+                new Color(224, 75, 75)), new Color(115, 48, 48), "自愿赞助 yumizhou", OPTIONAL_SPONSOR_URL);
         bar.add(github);
         bar.add(qq);
         bar.add(sponsor);

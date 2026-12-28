@@ -1,7 +1,7 @@
 # TBH助手 · 1.4.3 兼容版（二次开发）
 
 > **二次开发声明**
-> 本仓库由 [Lyz515524127](https://gitee.com/Lyz515524127) 基于 [buguniaoOVO/TBHHelper](https://github.com/buguniaoOVO/TBHHelper) 的 **v1.3.85 源码快照**二次开发，**非官方发布**，与原维护者「阿丸AWan」及 TaskBarHero 游戏开发者无关联。原项目 `LICENSE`（MIT，Copyright (c) 2026 Awan）与 `NOTICE.md` 完整保留；本次新增的 1.4.3 适配代码沿用 MIT，既有代码、游戏道具图像与第三方组件的权利仍归各自权利人。
+> 本仓库由 [yumizhou](https://gitee.com/Lyz515524127)（GitHub：[lyz1996](https://github.com/lyz1996)）基于 [buguniaoOVO/TBHHelper](https://github.com/buguniaoOVO/TBHHelper) 的 **v1.3.85 源码快照**二次开发，**非官方发布**，与原维护者「阿丸AWan」及 TaskBarHero 游戏开发者无关联，现由 yumizhou 独立维护。原项目 `LICENSE`（MIT，Copyright (c) 2026 Awan）与 `NOTICE.md` 完整保留；本次新增的 1.4.3 适配代码沿用 MIT，既有代码、游戏道具图像与第三方组件的权利仍归各自权利人。
 > 本分支的唯一目标：修复游戏更新至 **Ver 1.4.3** 后原助手出现的「当前游戏版本未校验」失效问题，优先保证 **自动开箱 → 腐蚀 → 统计** 三项能力。
 
 ## 本次更新点（相对上游 v1.3.85）
@@ -39,7 +39,9 @@
 
 新增/修改的诊断与验证脚本：`diagnose_game.py`（只读兼容检查）、`capture_corrosion_143.py`（只读腐蚀抓包）、`test_143_readonly.py` / `test_143_live.py`（只读回归 / 受控实测）、`rebuild_exe.py`（EXE 重建）。完整技术细节见 [1.4.3 适配说明](maintenance/direct-connect/README.md)。
 
-**[下载 1.4.3 兼容版助手 EXE](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/download/v1.4.3-compat/TBHHelper-1.4.3-compat-win-x64.exe)** · [Release 说明](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/tag/v1.4.3-compat) · [原项目](https://github.com/buguniaoOVO/TBHHelper) · [使用说明](docs/QUICKSTART.md)
+**[下载 v1.4.3.8 版助手 EXE](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/download/v1.4.3.8/TBHHelper-1.4.3-compat-win-x64.exe)** · [Release 说明](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/tag/v1.4.3.8) · [支持页](https://ifdian.net/a/yumizhou) · [原项目](https://github.com/buguniaoOVO/TBHHelper) · [使用说明](docs/QUICKSTART.md)
+
+> **版本维护**：自 `v1.4.3.8` 起采用 `v1.4.3.N` 递增版本号（每次实质更新 N+1），同步 Git tag、Release、`APP_VERSION` 与 PE 版本信息；历史与递增规则见 [版本维护台账](docs/VERSIONS.md)。自动更新检测已改为本仓库的 Release 源，支持页为 https://ifdian.net/a/yumizhou。
 
 > **代码双份发布**：[GitHub `lyz1996/TBHHelper-1.4.3-compat`](https://github.com/lyz1996/TBHHelper-1.4.3-compat) · [Gitee `Lyz515524127/tbhhelper`](https://gitee.com/Lyz515524127/tbhhelper)（[Gitee 发行版](https://gitee.com/Lyz515524127/tbhhelper/releases)）。两处内容保持同步，EXE 附件分别在各平台的发行版页面提供。
 
@@ -47,7 +49,7 @@
 
 # 原项目说明（v1.3.85，保留原文）
 
-TaskBarHero Windows 托管助手，维护署名 **by 阿丸AWan**。当前发布版 **v1.3.85** 使用 Frida 连接正在运行的游戏进程，支持本机与 Sandboxie 多开实例，无需向游戏目录部署插件。
+TaskBarHero Windows 托管助手，维护署名 **by yumizhou**（原上游维护署名 by 阿丸AWan 保留于历史文档）。当前发布版 **v1.3.85** 使用 Frida 连接正在运行的游戏进程，支持本机与 Sandboxie 多开实例，无需向游戏目录部署插件。
 
 > **兼容性状态（2026-12-28 已完成 1.4.3 重新适配）**：游戏 **Ver 1.4.3** 的 `GameAssembly.dll` 内存大小为 120963072（旧版校验值 114753536）。仓库 v1.3.85 与上游 v1.4.3 发布包内嵌的都是 2026-10-27 的旧 Frida 脚本，会在 `requireCurrentGameBuild()` 处以“当前游戏版本未校验”拒绝连接。本仓库 `maintenance/direct-connect/auto_synthesis_frida.js` 已按 1.4.3 重新映射（`20261228-build143-compat8`），并已重建桌面助手 EXE。详见 [1.4.3 适配说明](maintenance/direct-connect/README.md)。只读兼容性检查仍可用 `maintenance/direct-connect/diagnose_game.py`。
 
@@ -150,6 +152,6 @@ Windows 10/11 x64；游戏更新可能改变进程接口。请遵守游戏和平
 
 既有代码和第三方组件保留各自权利与许可，参见 [LICENSE](LICENSE) 和 [NOTICE](NOTICE.md)。
 
-[GitHub 发布页](https://github.com/buguniaoOVO/TBHHelper/releases/latest) · [自愿赞助](https://afdian.com/a/Awan0v0)
+[GitHub 发布页](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases) · [支持页](https://ifdian.net/a/yumizhou)
 
-by 阿丸AWan
+by yumizhou

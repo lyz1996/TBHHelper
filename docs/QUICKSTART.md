@@ -1,7 +1,7 @@
 # TBH助手直连版使用说明
 
-当前版本 v1.3.85，Windows x64。下载地址：
-https://github.com/buguniaoOVO/TBHHelper/releases/download/v1.3.85/TBHHelper-v1.3.85-win-x64.zip
+当前版本 v1.4.3.8（基于上游 v1.3.85，适配游戏 Ver 1.4.3），Windows x64。下载地址：
+https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/download/v1.4.3.8/TBHHelper-1.4.3-compat-win-x64.exe
 
 ## 首次运行
 
@@ -19,7 +19,7 @@ https://github.com/buguniaoOVO/TBHHelper/releases/download/v1.3.85/TBHHelper-v1.
 - 交易船：按设置周期检查四个槽位；可选价格区间或最高价优先，也可立即执行一轮。限时禁售物品在解禁前跳过。
 - 报价：使用手动查询或约每小时刷新，显示最近一次成功缓存。参考价不保证实际成交。
 - 统计：切换掉落概率、掉落记录、珍品记录。灵魂石不计品质概率；四种珍品品质额外保存在本地。
-- 更新：启动与每12小时检测 GitHub 发布信息；设置中可关闭自动检测，更新由用户确认。
+- 更新：启动与每12小时检测本仓库 GitHub 发布信息；设置中可关闭自动检测，更新由用户确认。
 
 ## 覆盖更新
 
@@ -30,9 +30,9 @@ https://github.com/buguniaoOVO/TBHHelper/releases/download/v1.3.85/TBHHelper-v1.
 ## 当前限制与反馈
 
 掉落预览暂不可用。游戏更新、网络限流及市场数据源异常可能影响功能。遇到操作异常先点全部关闭，并附版本、复现步骤与脱敏日志反馈：
-https://github.com/buguniaoOVO/TBHHelper/issues
+https://github.com/lyz1996/TBHHelper-1.4.3-compat/issues
 
-by 阿丸AWan
+by yumizhou · 支持页：https://ifdian.net/a/yumizhou
 
 
 ## 账号页状态
