@@ -24,6 +24,7 @@
 | 地图名称为空（compat8 修复） | 1.4.3 把 `StageCache`/`StageInfoData` 移入嵌套类（命名空间为空），旧脚本按顶层类名 `xi` 取静态字段恒失败，掉落记录 `mapName` 为空显示「未知地图」、账号页显示「地图信息暂不可用」 | `findNestedManagedClass('zt','zn')` 通过 `il2cpp_class_get_nested_types` 定位嵌套类，`stageBridge143()` 识别 `zt.zn` 的 `bxdt`（`List<StageCache>`）/`bxeg`/`bxef`，`StageInfoData` 按字段类型定位（0x10），`StageKey@0x30 / STAGETYPE@0x40 / STAGEDIFFICULTY@0x44 / Act@0x48 / StageNo@0x4C / StageLevel@0x50`，灵魂石字段兼容两版（1.4.3 `SoulStoneItemKey@0x98` 为 `System.String`，`SoulStoneAmount@0xA0`） |
 | 物品名称与品级（compat8 修复） | 内嵌名称表为 1.3.0 版（7110 条），缺 1.4.3 新增的 457 个物品 ID，新物品在日志/掉落记录里显示「物品编号 xxxxx」「未知品级」并被统计排除 | 从 `tbhindex.com/zh/wiki` 数据接口（`game-data`、`tbhNames`、`zh`、`gradeConstants`、`tbhVariantBaseMap`）重建名称表（7567 条，品级 10 档中文 + 槽位/类别），打包进助手；历史 `auto_synthesis_history.jsonl` / `auto_synthesis_rare_drops.jsonl` 中旧名/空品级条目按新表修正（如 `121005 蝎子毒刺`、`191004 空灵魂石 - 折磨`、`191101 灵魂石碎片`） |
 | 统计页重置（compat8 新增） | 统计只能累计，无法清零 | 控制器入口包装（`reset_hook_entry_src.py` → `build_wrapper_entry.py` 替换原始 Controller `CodeType` 常量）在「数据统计」标题行右侧放置「重置数据」按钮：确认弹窗 → 清空内存统计与两个 jsonl 存档 → 刷新界面（箱数、概率、明细归零） |
+| 界面样式重构（v1.4.3.9） | 纯白底 + 蓝青强调 + 金色主按钮并存，层级与选中态偏弱 | 改为「白底黑金 · Obsidian & Amber」：灰画布 `#F4F6F8` + 白卡片 + 1px hairline 分层，墨黑主按钮 + 金边，金色只做 KPI 大字/刻度线/激活下划线/开关轨道，顶栏白底 + Ghost 按钮分级（启动游戏保留描边、关闭/退出用 `GhostDanger`），选中行 `#EADFCB`、导航选中底 `#F1E6D3`，状态 tag 去背景、10 档品质色白底可读，重置按钮配色同步；**只改样式与视觉装饰，未改任何事件绑定与逻辑**，详见 [界面样式说明](docs/UI-STYLE.md) |
 
 ### 运行时验证（2026-12-28 二次修复）
 
@@ -39,9 +40,9 @@
 
 新增/修改的诊断与验证脚本：`diagnose_game.py`（只读兼容检查）、`capture_corrosion_143.py`（只读腐蚀抓包）、`test_143_readonly.py` / `test_143_live.py`（只读回归 / 受控实测）、`rebuild_exe.py`（EXE 重建）。完整技术细节见 [1.4.3 适配说明](maintenance/direct-connect/README.md)。
 
-**[下载 v1.4.3.8 版助手 EXE](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/download/v1.4.3.8/TBHHelper-1.4.3-compat-win-x64.exe)** · [Release 说明](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/tag/v1.4.3.8) · [支持页](https://ifdian.net/a/yumizhou) · [原项目](https://github.com/buguniaoOVO/TBHHelper) · [使用说明](docs/QUICKSTART.md)
+**[下载 v1.4.3.9 版助手 EXE](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/download/v1.4.3.9/TBHHelper-1.4.3-compat-win-x64.exe)** · [Release 说明](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/tag/v1.4.3.9) · [支持页](https://ifdian.net/a/yumizhou) · [原项目](https://github.com/buguniaoOVO/TBHHelper) · [使用说明](docs/QUICKSTART.md)
 
-> **版本维护**：自 `v1.4.3.8` 起采用 `v1.4.3.N` 递增版本号（每次实质更新 N+1），同步 Git tag、Release、`APP_VERSION` 与 PE 版本信息；历史与递增规则见 [版本维护台账](docs/VERSIONS.md)。自动更新检测已改为本仓库的 Release 源，支持页为 https://ifdian.net/a/yumizhou。
+> **版本维护**：自 `v1.4.3.8` 起采用 `v1.4.3.N` 递增版本号（每次实质更新 N+1），当前为 **v1.4.3.9**；同步 Git tag、Release、`APP_VERSION` 与 PE 版本信息；历史与递增规则见 [版本维护台账](docs/VERSIONS.md)。自动更新检测已改为本仓库的 Release 源，支持页为 https://ifdian.net/a/yumizhou。
 
 > **代码双份发布**：[GitHub `lyz1996/TBHHelper-1.4.3-compat`](https://github.com/lyz1996/TBHHelper-1.4.3-compat) · [Gitee `Lyz515524127/tbhhelper`](https://gitee.com/Lyz515524127/tbhhelper)（[Gitee 发行版](https://gitee.com/Lyz515524127/tbhhelper/releases)）。两处内容保持同步，EXE 附件分别在各平台的发行版页面提供。
 

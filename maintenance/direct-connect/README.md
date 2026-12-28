@@ -36,3 +36,15 @@ PE 图标修改应只作用于 bootloader stub，再拼回原归档 overlay，�
 - **1.4.3 物品名称表**：内嵌 `taskbarhero_items_i18n.json` 为 1.3.0 版（7110 条），缺少 1.4.3 新增的 457 个 ID，新物品显示「物品编号 xxxxx」「未知品级」且被统计排除。从 `https://tbhindex.com/zh/wiki` 前端数据接口取 `game-data`（品级码/槽位/图标/等级）、`tbhNames`、`zh`（中文名/描述/装备类型）、`gradeConstants`、`tbhVariantBaseMap`，重建为 7567 条（`added 457, updated 11, missing_name 0`），含 `en/zh/grade/gradeZh/type/gearType/synthesisType/level`。示例：`121005 → 蝎子毒刺/罕见`、`191004 → 空灵魂石 - 折磨/天界`、`191101 → 灵魂石碎片/传奇`、`302171 → 次元之剑/稀有`。
 - **历史存档名称迁移**：把 `auto_synthesis_history.jsonl` 与 `auto_synthesis_rare_drops.jsonl` 中 `produced` 项 `name` 为空或以 `物品编号 ` 开头、`grade` 为空或「未知品级」的条目按新表改写（本次 `changed 6, names 6, grades 5`），旧记录即可进入品质统计。
 - **统计页「重置数据」**：控制器为 Python 3.14 字节码，入口包装（包装源码编译后用 `CodeType.replace(co_consts=...)` 换回原始 Controller 代码对象，避免嵌套包装）在 `tk.Misc.mainloop` 上挂钩，启动 1.5s 后在「数据统计」标题行右侧放置 `重置数据` 按钮：`messagebox.askyesno` 确认 → 清空控制器统计变量（`history_records/history_ids/rare_drop_records/_rare_drop_ids/_rare_drop_sources/_rare_drop_pending/_rare_drop_retry_after`）→ 清空两个 jsonl → 调用闭包 `refresh_box_counts(True)` 刷新界面。调试入口：环境变量 `TBH_RESET_SELFTEST=1` 触发程序内自检（日志 `%LOCALAPPDATA%/TBH-Auto-Synthesis/logs/reset-hook.log`）。
+
+## v1.4.3.9 界面样式重构（白底黑金 · Obsidian & Amber）
+
+只改 `ui_replacement.py` 的 `_configure_theme`（32–419）与 `_build_ui`（420–4431）视觉层，**未改任何事件绑定、变量、控件树、Treeview 数据列或响应式重排逻辑**；顶层仍只有 `main` / `_configure_theme` / `_build_ui` 三个函数。
+
+- 设计体系：页面底 `#F4F6F8` 灰画布 + `#FFFFFF` 白卡片 + 1px `#E3E9F0` hairline；主操作改墨黑 `#12181F` 白字 + 1px 金边；金色（`#A9620C` 图形/大字、`#8E5008` 小字）只做 KPI 大字、卡片 28×2 刻线、激活 tab 下划线、导航 marker、开关轨道与等宽数据；文字改中性墨色 `#141B22 / #566472 / #64717E`。
+- 组件：新增 `Header.TFrame`、`Ghost.TButton`（无底无边，1px 同色描边承接 focus 金边）、`GhostDanger.TButton`（危险动作红字）、`TSpinbox`；`Utility.TButton` 补 focus 边框；顶栏 `全部关闭`/`退出助手` → GhostDanger、`隐藏游戏窗口`/`GitHub 发布页` → Ghost、`启动游戏` 保留 Utility、`一键开启` 保留 Accent；状态 Pill `wraplength` 保持 190、`sticky='ne'`。
+- 选中态/状态：Treeview/日志/Listbox/`tk_setPalette` 选中底统一 `#EADFCB`；腐蚀表 tag 只设前景（`success/warning/text_weak/danger`）不再设背景；导航选中底两处硬编码统一 `#F1E6D3`。
+- 对比度（依体验核查 35 条结论）：小字金一律 `#8E5008`、禁用文字 `#8B96A3`、输入框描边 `#8C99A8`、十档品质色改用白底 ≥5.1:1 的新色板（`GRADE_SLOT_COLORS` 同步浅底）。
+- 字号：只上抬 `QueueNote/GroupCount/RewardPrice/RewardMeta/trade_rule/仓库数量` 8→9；`TradeSlot` 8、顶栏按钮 9、表头 9、仓库物品名 9、7pt 内联字号锁死，且**未启用 DPI 感知**。
+- 重置按钮：包装入口里的 `tk.Button` 配色同步为 `bg=#FDF6EA / fg=#8E5008 / activebackground=#F1E6D3`；新增 `TBH_UI_TOUR=1` 环境变量（仅调试用：每 3.2s 依次点击 10 个导航项，日志 `reset-hook.log` 记 `tour step=i/10`），本次用它逐页截图核对。
+- 验证：py3.14 编译通过；`build_controller_rebrand.py`（`BUILD_VERSION='1.4.3.9'`）→ `build_wrapper_entry.py` → `build_ui_redesign.rebuild_executable` → `update_pe_version.py` 输出 `TBH助手-143-fix16.exe`（103,824,323 B，PE FileVersion/ProductVersion=1.4.3.9）；实机 1516×989 巡检 10 页，修复一次顶栏「♥ 支持」被状态 Pill 遮挡（Pill wraplength 236→190、Ghost padding 7,4）。

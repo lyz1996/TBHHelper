@@ -1,7 +1,7 @@
 # TBH助手直连版使用说明
 
-当前版本 v1.4.3.8（基于上游 v1.3.85，适配游戏 Ver 1.4.3），Windows x64。下载地址：
-https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/download/v1.4.3.8/TBHHelper-1.4.3-compat-win-x64.exe
+当前版本 v1.4.3.9（基于上游 v1.3.85，适配游戏 Ver 1.4.3），Windows x64。下载地址：
+https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/download/v1.4.3.9/TBHHelper-1.4.3-compat-win-x64.exe
 
 ## 首次运行
 

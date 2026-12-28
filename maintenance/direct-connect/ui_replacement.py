@@ -31,29 +31,61 @@ def main():
 
 def _configure_theme(self):
     colors = {
-        'background': '#FFFFFF',
+        'background': '#F4F6F8',
         'panel': '#FFFFFF',
-        'panel_alt': '#F5F7FA',
-        'field': '#F5F7FA',
-        'border': '#D9E2EF',
-        'text': '#183451',
-        'muted': '#5C7695',
-        'accent': '#087D91',
-        'accent_hover': '#066A7D',
-        'disabled': '#9AA9B9',
+        'panel_alt': '#F7F9FB',
+        'field': '#F7F9FB',
+        'border': '#E3E9F0',
+        'text': '#141B22',
+        'muted': '#566472',
+        'accent': '#A9620C',
+        'accent_hover': '#8E5008',
+        'disabled': '#A7B1BD',
+        # Obsidian & Amber additions: ink drives primary actions, gold only marks state.
+        'ink': '#12181F',
+        'ink_hover': '#232E3A',
+        'ink_pressed': '#0A0F14',
+        'accent_text': '#8E5008',
+        'accent_soft': '#FDF6EA',
+        'accent_soft_alt': '#FBF6EC',
+        'accent_line': '#E7D3BB',
+        'accent_border': '#DBBD99',
+        'cool': '#2C6E8F',
+        'cool_soft': '#EAF2F7',
+        'success': '#146C46',
+        'success_soft': '#EAF7F0',
+        'success_border': '#BEE0CC',
+        'warning': '#8A5309',
+        'warning_soft': '#FEF6E7',
+        'warning_border': '#EBD39B',
+        'danger': '#B22B3A',
+        'danger_soft': '#FEF1F2',
+        'danger_border': '#F0C6CC',
+        'hover': '#F2F5F8',
+        'border_strong': '#CBD5E0',
+        'divider': '#EDF1F5',
+        'text_weak': '#64717E',
+        'select_bg': '#EADFCB',
     }
     UI_COLORS.update(colors)
     # Preserve the game palette's hues and give text a readable light-theme value.
     GRADE_COLORS.update({
-        '普通': '#626262', '罕见': '#4C742F', '稀有': '#345AA4',
-        '传奇': '#8F5320', '不朽': '#AA413C', '至宝': '#8146B2',
-        '超凡': '#B53762', '天界': '#286E8C', '神圣': '#796428',
-        '宇宙': '#2F6E94',
+        '普通': '#5F6672', '罕见': '#3F6B2C', '稀有': '#2A4FA3',
+        '传奇': '#8A4A12', '不朽': '#A3313A', '至宝': '#7038AE',
+        '超凡': '#A82B60', '天界': '#1D6685', '神圣': '#6F5A16',
+        '宇宙': '#255F8C',
     })
+    if isinstance(GRADE_SLOT_COLORS, dict):
+        GRADE_SLOT_COLORS.update({
+            '普通': '#F1F1F2', '罕见': '#EEF2EC', '稀有': '#ECEFF7',
+            '传奇': '#F4EFEA', '不朽': '#F7ECED', '至宝': '#F2EDF8',
+            '超凡': '#F7ECF1', '天界': '#EBF1F4', '神圣': '#F2F0EA',
+            '宇宙': '#EBF1F5',
+        })
     self.configure(background=colors['background'])
     self.tk_setPalette(background=colors['panel'], foreground=colors['text'],
                        activeBackground=colors['panel_alt'], activeForeground=colors['text'],
-                       selectBackground=colors['border'], selectForeground=colors['text'])
+                       selectBackground=colors['select_bg'], selectForeground=colors['text'])
     try:
         self.iconbitmap(str(BUNDLE_DIR / 'app_icon.ico'))
     except Exception:
@@ -180,6 +212,7 @@ def _configure_theme(self):
         pass
     font = ('Microsoft YaHei UI', 10)
     style.configure('TFrame', background=colors['background'])
+    style.configure('Header.TFrame', background=colors['panel'])
     style.configure('Sidebar.TFrame', background=colors['panel'])
     style.configure('Panel.TFrame', background=colors['panel'])
     style.configure('Card.TFrame', background=colors['panel_alt'])
@@ -187,74 +220,94 @@ def _configure_theme(self):
     style.configure('Panel.TLabel', background=colors['panel'], foreground=colors['text'], font=font)
     style.configure('Muted.TLabel', background=colors['background'], foreground=colors['muted'], font=font)
     style.configure('PanelMuted.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
-    style.configure('Eyebrow.TLabel', background=colors['background'], foreground=colors['accent'], font=('Segoe UI', 9, 'bold'))
+    style.configure('Eyebrow.TLabel', background=colors['panel'], foreground=colors['accent_text'], font=('Segoe UI', 9, 'bold'))
     style.configure('Hero.TLabel', background=colors['background'], foreground=colors['text'], font=('Microsoft YaHei UI', 22, 'bold'))
-    style.configure('PageTitle.TLabel', background=colors['background'], foreground=colors['text'], font=('Microsoft YaHei UI', 21, 'bold'))
-    style.configure('PageSubtitle.TLabel', background=colors['background'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
-    style.configure('Sponsor.TButton', background=colors['background'], foreground='#DC3545', font=('Microsoft YaHei UI', 10), borderwidth=0, padding=(7, 4))
-    style.map('Sponsor.TButton', foreground=[('active', '#B91C1C'), ('!disabled', '#DC3545')], background=[('active', colors['panel_alt']), ('!disabled', colors['background'])])
+    style.configure('PageTitle.TLabel', background=colors['panel'], foreground=colors['text'], font=('Microsoft YaHei UI', 21, 'bold'))
+    style.configure('PageSubtitle.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
+    style.configure('Sponsor.TButton', background=colors['panel'], foreground=colors['danger'], font=('Microsoft YaHei UI', 10), borderwidth=0, padding=(7, 4))
+    style.map('Sponsor.TButton', foreground=[('active', colors['danger']), ('!disabled', colors['danger'])], background=[('active', colors['danger_soft']), ('!disabled', colors['panel'])])
     style.configure('CardTitle.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
     style.configure('CardValue.TLabel', background=colors['panel'], foreground=colors['accent'], font=('Microsoft YaHei UI', 22, 'bold'))
     style.configure('StatusTitle.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
-    style.configure('StatusValue.TLabel', background=colors['panel'], foreground=colors['accent'], font=('Microsoft YaHei UI', 11, 'bold'))
-    style.configure('ColumnHeader.TLabel', background=colors['panel'], foreground=colors['accent'], font=('Microsoft YaHei UI', 9, 'bold'))
+    style.configure('StatusValue.TLabel', background=colors['panel'], foreground=colors['text'], font=('Microsoft YaHei UI', 11, 'bold'))
+    style.configure('ColumnHeader.TLabel', background=colors['panel'], foreground=colors['accent_text'], font=('Microsoft YaHei UI', 9, 'bold'))
     style.configure('DrawerTitle.TLabel', background=colors['panel'], foreground=colors['text'], font=('Microsoft YaHei UI', 15, 'bold'))
     style.configure('DrawerSubtitle.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
-    style.configure('RewardBadge.TLabel', background='#E7F2F5', foreground=colors['accent'], font=('Segoe UI Symbol', 17, 'bold'), padding=(7, 5))
-    style.configure('QueueCount.TLabel', background=colors['panel_alt'], foreground=colors['accent'], font=('Microsoft YaHei UI', 15, 'bold'))
-    style.configure('QueueNote.TLabel', background=colors['panel_alt'], foreground=colors['muted'], font=('Microsoft YaHei UI', 8))
-    style.configure('GroupBadge.TLabel', background=colors['panel_alt'], foreground=colors['accent'], font=('Segoe UI Symbol', 10, 'bold'), padding=(5, 3))
+    style.configure('RewardBadge.TLabel', background=colors['accent_soft'], foreground=colors['accent'], font=('Segoe UI Symbol', 17, 'bold'), padding=(7, 5))
+    style.configure('QueueCount.TLabel', background=colors['panel_alt'], foreground=colors['accent_text'], font=('Microsoft YaHei UI', 15, 'bold'))
+    style.configure('QueueNote.TLabel', background=colors['panel_alt'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
+    style.configure('GroupBadge.TLabel', background=colors['panel_alt'], foreground=colors['accent_text'], font=('Segoe UI Symbol', 10, 'bold'), padding=(5, 3))
     style.configure('GroupName.TLabel', background=colors['panel'], foreground=colors['text'], font=('Microsoft YaHei UI', 9, 'bold'))
-    style.configure('GroupCount.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 8))
+    style.configure('GroupCount.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
     style.configure('MatrixTitle.TLabel', background=colors['panel'], foreground=colors['text'], font=('Segoe UI', 9, 'bold'))
     style.configure('MatrixInfo.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
     style.configure('RewardName.TLabel', background=colors['panel_alt'], foreground=colors['text'], font=('Microsoft YaHei UI', 9, 'bold'))
-    style.configure('RewardPrice.TLabel', background=colors['panel_alt'], foreground=colors['muted'], font=('Microsoft YaHei UI', 8))
-    style.configure('RewardOrder.TLabel', background=colors['panel_alt'], foreground='#68829F', font=('Consolas', 8))
-    style.configure('Pill.TLabel', background='#EAF7F0', foreground='#16834A', font=('Microsoft YaHei UI', 9, 'bold'), padding=(10, 6))
-    style.configure('PillMuted.TLabel', background=colors['panel_alt'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9, 'bold'), padding=(10, 6))
+    style.configure('RewardPrice.TLabel', background=colors['panel_alt'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
+    style.configure('RewardOrder.TLabel', background=colors['panel_alt'], foreground=colors['text_weak'], font=('Consolas', 8))
+    style.configure('Pill.TLabel', background=colors['success_soft'], foreground=colors['success'], font=('Microsoft YaHei UI', 9, 'bold'), padding=(10, 6))
+    style.configure('PillMuted.TLabel', background=colors['hover'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9, 'bold'), padding=(10, 6))
     style.configure('Nav.TButton', background=colors['panel'], foreground=colors['muted'], anchor='w', font=font, borderwidth=0, relief='flat', padding=(12, 10))
-    style.map('Nav.TButton', background=[('active', '#F1F5F9')], foreground=[('active', colors['text'])])
-    style.configure('NavSelected.TButton', background='#EAF3F5', foreground=colors['text'], anchor='w', font=('Microsoft YaHei UI', 10, 'bold'), borderwidth=0, relief='flat', padding=(12, 10))
-    style.map('NavSelected.TButton', background=[('active', '#EAF3F5')], foreground=[('active', colors['text'])])
+    style.map('Nav.TButton', background=[('active', '#E9EEF3')], foreground=[('active', colors['text'])])
+    style.configure('NavSelected.TButton', background='#F1E6D3', foreground=colors['text'], anchor='w', font=('Microsoft YaHei UI', 10, 'bold'), borderwidth=0, relief='flat', padding=(12, 10))
+    style.map('NavSelected.TButton', background=[('active', '#F1E6D3')], foreground=[('active', colors['text'])])
     style.configure('TCheckbutton', background=colors['panel'], foreground=colors['text'], font=font, padding=(2, 4), indicatorcolor=colors['border'])
-    style.map('TCheckbutton', background=[('active', colors['panel'])], foreground=[('disabled', colors['disabled'])])
+    style.map('TCheckbutton', background=[('active', colors['panel'])], foreground=[('disabled', '#8B96A3')])
     style.configure('TButton', background=colors['panel_alt'], foreground=colors['text'], font=font, borderwidth=1, bordercolor=colors['border'], relief='flat', padding=(9, 5))
-    style.map('TButton', background=[('active', '#EAF0F6'), ('pressed', colors['border'])], foreground=[('disabled', colors['disabled'])])
+    style.map('TButton', background=[('active', '#E9EEF3'), ('pressed', colors['border_strong'])], foreground=[('disabled', '#8B96A3')])
     style.configure('Utility.TButton', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9), borderwidth=1, bordercolor=colors['border'], relief='flat', padding=(7, 4))
-    style.map('Utility.TButton', background=[('active', colors['panel_alt']), ('pressed', colors['border'])], foreground=[('disabled', colors['disabled'])])
-    style.configure('Accent.TButton', background='#B96B0A', foreground='#FFFFFF', font=('Microsoft YaHei UI', 10, 'bold'), borderwidth=0, padding=(12, 7))
-    style.map('Accent.TButton', background=[('active', '#A95E06'), ('pressed', '#A95E06')], foreground=[('disabled', colors['disabled'])])
-    style.configure('Danger.TButton', background='#FFF1F2', foreground='#C83B4A', font=('Microsoft YaHei UI', 9, 'bold'), borderwidth=1, bordercolor='#F3CDD2', relief='flat', padding=(8, 5))
-    style.map('Danger.TButton', background=[('active', '#FFE6E9')], foreground=[('disabled', colors['disabled'])])
-    style.configure('TCombobox', fieldbackground=colors['field'], background=colors['panel_alt'], foreground=colors['text'], arrowcolor=colors['accent'], bordercolor=colors['border'], lightcolor=colors['border'], darkcolor=colors['border'], relief='flat', borderwidth=1, padding=(8, 4), arrowsize=12, font=font)
-    style.map('TCombobox', fieldbackground=[('disabled', colors['panel']), ('readonly', colors['field'])], background=[('active', colors['panel_alt']), ('readonly', colors['panel'])], foreground=[('disabled', colors['disabled']), ('readonly', colors['text'])], bordercolor=[('focus', colors['accent']), ('!focus', colors['border'])], arrowcolor=[('disabled', colors['disabled']), ('active', colors['accent_hover']), ('!active', colors['accent'])])
-    style.configure('TEntry', fieldbackground=colors['field'], foreground=colors['text'], bordercolor=colors['border'], lightcolor=colors['border'], darkcolor=colors['border'], relief='flat', borderwidth=1, insertcolor=colors['accent'], padding=5, font=font)
-    style.map('TEntry', bordercolor=[('focus', colors['accent']), ('!focus', colors['border'])])
-    style.configure('Challenge.TEntry', foreground=colors['accent'], font=('Segoe UI', 10, 'bold'), padding=(7, 5))
+    style.map('Utility.TButton', background=[('active', colors['panel_alt']), ('pressed', colors['border_strong'])], foreground=[('disabled', '#8B96A3')], bordercolor=[('focus', colors['accent'])])
+    style.configure('Ghost.TButton', background=colors['panel'], foreground='#3B4754',
+        font=('Microsoft YaHei UI', 9), borderwidth=1, relief='solid',
+        bordercolor=colors['panel'], lightcolor=colors['panel'], darkcolor=colors['panel'],
+        padding=(7, 4), focuscolor=colors['accent'])
+    style.map('Ghost.TButton',
+        background=[('active', '#E9EEF3'), ('pressed', '#DFE6EC')],
+        foreground=[('active', colors['text']), ('disabled', '#8B96A3')],
+        bordercolor=[('focus', colors['accent']), ('active', colors['border']),
+                     ('pressed', colors['border_strong']), ('disabled', colors['divider'])])
+    style.configure('GhostDanger.TButton', background=colors['panel'], foreground=colors['danger'],
+        font=('Microsoft YaHei UI', 9), borderwidth=1, relief='solid',
+        bordercolor=colors['panel'], lightcolor=colors['panel'], darkcolor=colors['panel'],
+        padding=(7, 4), focuscolor=colors['accent'])
+    style.map('GhostDanger.TButton',
+        background=[('active', colors['danger_soft']), ('pressed', colors['danger_soft'])],
+        foreground=[('active', colors['danger']), ('disabled', '#8B96A3')],
+        bordercolor=[('focus', colors['accent']), ('active', colors['border']),
+                     ('pressed', colors['border_strong']), ('disabled', colors['divider'])])
+    style.configure('Accent.TButton', background=colors['ink'], foreground='#FFFFFF', font=('Microsoft YaHei UI', 10, 'bold'), borderwidth=1, relief='solid', bordercolor=colors['accent_hover'], lightcolor=colors['accent_hover'], darkcolor=colors['accent_hover'], padding=(12, 7), focuscolor='#F0DFC0')
+    style.map('Accent.TButton', background=[('active', colors['ink_hover']), ('pressed', colors['ink_pressed']), ('disabled', '#E7EBF0')], foreground=[('disabled', '#8B96A3')], bordercolor=[('focus', '#E7D3BB'), ('disabled', colors['divider'])])
+    style.configure('Danger.TButton', background=colors['danger_soft'], foreground=colors['danger'], font=('Microsoft YaHei UI', 9, 'bold'), borderwidth=1, bordercolor=colors['danger_border'], relief='flat', padding=(8, 5))
+    style.map('Danger.TButton', background=[('active', '#FFE6E9')], foreground=[('disabled', '#8B96A3')])
+    style.configure('TCombobox', fieldbackground=colors['field'], background=colors['panel_alt'], foreground=colors['text'], arrowcolor=colors['accent'], bordercolor='#8C99A8', lightcolor='#8C99A8', darkcolor='#8C99A8', relief='flat', borderwidth=1, padding=(8, 4), arrowsize=12, font=font)
+    style.map('TCombobox', fieldbackground=[('disabled', colors['panel']), ('readonly', colors['field'])], background=[('active', colors['panel_alt']), ('readonly', colors['panel'])], foreground=[('disabled', '#8B96A3'), ('readonly', colors['text'])], bordercolor=[('focus', colors['accent']), ('!focus', '#8C99A8')], arrowcolor=[('disabled', colors['disabled']), ('active', colors['accent_hover']), ('!active', colors['accent'])])
+    style.configure('TEntry', fieldbackground=colors['field'], foreground=colors['text'], bordercolor='#8C99A8', lightcolor='#8C99A8', darkcolor='#8C99A8', relief='flat', borderwidth=1, insertcolor=colors['accent'], padding=5, font=font)
+    style.map('TEntry', bordercolor=[('focus', colors['accent']), ('!focus', '#8C99A8')])
+    style.configure('TSpinbox', fieldbackground=colors['field'], background=colors['panel_alt'], foreground=colors['text'], arrowcolor=colors['accent'], bordercolor='#8C99A8', lightcolor='#8C99A8', darkcolor='#8C99A8', relief='flat', borderwidth=1, insertcolor=colors['accent'], padding=5, arrowsize=11, font=font)
+    style.map('TSpinbox', fieldbackground=[('disabled', colors['panel']), ('readonly', colors['field'])], foreground=[('disabled', '#8B96A3')], bordercolor=[('focus', colors['accent']), ('!focus', '#8C99A8')], arrowcolor=[('disabled', colors['disabled']), ('active', colors['accent_hover']), ('!active', colors['accent'])])
+    style.configure('Challenge.TEntry', foreground=colors['accent_text'], font=('Segoe UI', 10, 'bold'), padding=(7, 5))
     style.configure('ChallengeHeading.TLabel', background=colors['background'], foreground=colors['text'], font=('Microsoft YaHei UI', 16, 'bold'))
     style.configure('TSeparator', background=colors['border'])
-    style.configure('Treeview', background=colors['field'], fieldbackground=colors['field'], foreground=colors['text'], bordercolor=colors['border'], rowheight=30, font=font)
-    style.map('Treeview', background=[('selected', '#DDECF1')], foreground=[])
-    style.configure('Treeview.Heading', background=colors['panel_alt'], foreground=colors['text'], font=('Microsoft YaHei UI', 9, 'bold'), padding=(8, 7), relief='flat')
-    style.configure('Warehouse.Treeview', background='#FFFFFF', fieldbackground='#FFFFFF', foreground=colors['text'], borderwidth=0, rowheight=34, font=('Microsoft YaHei UI', 10))
-    style.map('Warehouse.Treeview', background=[('selected', '#DDECF1')], foreground=[])
-    style.configure('Warehouse.Treeview.Heading', background='#EAF3F5', foreground=colors['accent'], font=('Microsoft YaHei UI', 10, 'bold'), padding=(10, 8), relief='flat')
-    style.configure('Stats.Treeview', background='#FFFFFF', fieldbackground='#FFFFFF', foreground=colors['text'], borderwidth=0, rowheight=32, font=('Microsoft YaHei UI', 9))
-    style.map('Stats.Treeview', background=[('selected', '#DDECF1')], foreground=[])
-    style.configure('Stats.Treeview.Heading', background='#EAF3F5', foreground=colors['accent'], font=('Microsoft YaHei UI', 9, 'bold'), padding=(9, 7), relief='flat')
+    style.configure('Treeview', background=colors['panel'], fieldbackground=colors['panel'], foreground=colors['text'], bordercolor=colors['border'], rowheight=32, font=font)
+    style.map('Treeview', background=[('selected', colors['select_bg'])], foreground=[])
+    style.configure('Treeview.Heading', background=colors['panel_alt'], foreground='#4A5866', font=('Microsoft YaHei UI', 9, 'bold'), padding=(8, 7), relief='flat')
+    style.configure('Warehouse.Treeview', background=colors['panel'], fieldbackground=colors['panel'], foreground=colors['text'], borderwidth=0, rowheight=36, font=('Microsoft YaHei UI', 10))
+    style.map('Warehouse.Treeview', background=[('selected', colors['select_bg'])], foreground=[])
+    style.configure('Warehouse.Treeview.Heading', background=colors['panel_alt'], foreground='#4A5866', font=('Microsoft YaHei UI', 10, 'bold'), padding=(10, 8), relief='flat')
+    style.configure('Stats.Treeview', background=colors['panel'], fieldbackground=colors['panel'], foreground=colors['text'], borderwidth=0, rowheight=34, font=('Microsoft YaHei UI', 9))
+    style.map('Stats.Treeview', background=[('selected', colors['select_bg'])], foreground=[])
+    style.configure('Stats.Treeview.Heading', background=colors['panel_alt'], foreground='#4A5866', font=('Microsoft YaHei UI', 9, 'bold'), padding=(9, 7), relief='flat')
     style.configure('TNotebook', background=colors['background'], borderwidth=0)
     style.configure('TNotebook.Tab', background=colors['panel'], foreground=colors['muted'], font=font, padding=(18, 10))
-    style.map('TNotebook.Tab', background=[('selected', colors['panel_alt'])], foreground=[('selected', colors['accent'])])
+    style.map('TNotebook.Tab', background=[('selected', colors['panel_alt'])], foreground=[('selected', colors['accent_text'])])
     style.configure('TradeSlot.TLabel', background=colors['panel_alt'], foreground=colors['muted'],
         font=('Microsoft YaHei UI', 8), padding=(4, 3))
-    style.configure('TradeSlotFree.TLabel', background='#EAF7F0', foreground='#16834A',
+    style.configure('TradeSlotFree.TLabel', background=colors['success_soft'], foreground=colors['success'],
         font=('Microsoft YaHei UI', 8), padding=(4, 3))
-    style.configure('TradeSlotOccupied.TLabel', background='#FFF5E6', foreground='#9A5B11',
+    style.configure('TradeSlotOccupied.TLabel', background=colors['warning_soft'], foreground=colors['warning'],
         font=('Microsoft YaHei UI', 8), padding=(4, 3))
-    style.configure('TradeSlotCD.TLabel', background='#FCEEEF', foreground='#B8324A',
+    style.configure('TradeSlotCD.TLabel', background=colors['danger_soft'], foreground=colors['danger'],
         font=('Microsoft YaHei UI', 8, 'bold'), padding=(4, 3))
-    style.configure('TradeSlotPending.TLabel', background='#EDF2FA', foreground='#476A9A',
+    style.configure('TradeSlotPending.TLabel', background=colors['cool_soft'], foreground=colors['cool'],
         font=('Microsoft YaHei UI', 8), padding=(4, 3))
     style.configure('TradeSlotUnknown.TLabel', background=colors['panel_alt'], foreground=colors['muted'],
         font=('Microsoft YaHei UI', 8), padding=(4, 3))
@@ -265,7 +318,7 @@ def _configure_theme(self):
         style.configure(f'RewardMeta.{key}.TLabel', background=colors['panel_alt'], foreground=color, font=('Microsoft YaHei UI', 8))
         style.configure(f'RewardIcon.{key}.TLabel', background=GRADE_SLOT_COLORS.get(grade, colors['panel_alt']), foreground=color, font=('Segoe UI Symbol', 13, 'bold'), padding=0)
         style.configure(f'Grade.{key}.TCombobox', foreground=color)
-        style.map(f'Grade.{key}.TCombobox', foreground=[('disabled', colors['disabled']), ('readonly', color)])
+        style.map(f'Grade.{key}.TCombobox', foreground=[('disabled', '#8B96A3'), ('readonly', color)])
     style.configure('TLabelframe', background=colors['panel'], bordercolor=colors['border'], relief='solid', borderwidth=1)
     style.configure('TLabelframe.Label', background=colors['panel'], foreground=colors['text'], font=('Microsoft YaHei UI', 10, 'bold'), padding=(4, 0))
     def make_switch_image(track_color, knob_color, knob_x, width=48, height=26):
@@ -291,10 +344,10 @@ def _configure_theme(self):
         return ImageTk.PhotoImage(image, master=self)
 
     switch_specs = {
-        'off': (colors['border'], colors['text'], 12),
+        'off': ('#C9D3DD', '#FFFFFF', 12),
         'on': (colors['accent'], '#FFFFFF', 36),
-        'disabled_off': ('#E6EBF0', '#AAB5C2', 12),
-        'disabled_on': ('#B8D9DE', '#FFFFFF', 36),
+        'disabled_off': ('#E2E7ED', '#F4F6F8', 12),
+        'disabled_on': ('#E4D3B8', '#FFFFFF', 36),
     }
 
     self._switch_images = {
@@ -356,11 +409,11 @@ def _configure_theme(self):
     style.configure('TrayTitle.TLabel', background=colors['panel'], foreground=colors['text'], font=('Segoe UI', 10, 'bold'))
     style.configure('Tray.TButton', font=('Microsoft YaHei UI', 9), padding=(5, 3), width=5)
     for scrollbar_style in ('TScrollbar', 'Vertical.TScrollbar', 'Horizontal.TScrollbar'):
-        style.configure(scrollbar_style, background=colors['panel_alt'], troughcolor=colors['field'], arrowcolor=colors['accent'], bordercolor=colors['field'], lightcolor=colors['panel_alt'], darkcolor=colors['panel_alt'], relief='flat')
-        style.map(scrollbar_style, background=[('active', colors['border'])])
+        style.configure(scrollbar_style, background='#D5DDE5', troughcolor=colors['panel_alt'], arrowcolor='#8A96A3', bordercolor=colors['panel_alt'], lightcolor='#D5DDE5', darkcolor='#D5DDE5', relief='flat')
+        style.map(scrollbar_style, background=[('active', '#BAC6D2')])
     self.option_add('*Listbox.background', colors['field'])
     self.option_add('*Listbox.foreground', colors['text'])
-    self.option_add('*Listbox.selectBackground', '#DDECF1')
+    self.option_add('*Listbox.selectBackground', colors['select_bg'])
     self.option_add('*Listbox.selectForeground', colors['text'])
 
 
@@ -443,7 +496,7 @@ def _build_ui(self):
     self.history_ids = {str(record.get('eventId')) for record in self.history_records if record.get('eventId')}
     colors = UI_COLORS
     self.title('TBH助手')
-    self.columnconfigure(0, weight=0, minsize=218)
+    self.columnconfigure(0, weight=0, minsize=228)
     self.columnconfigure(1, weight=1)
     self.rowconfigure(0, weight=1)
     self.rowconfigure(1, weight=0)
@@ -896,7 +949,7 @@ def _build_ui(self):
         for page_key, widgets in self._navigation_buttons.items():
             row, icon, label, marker = widgets
             selected = page_key == key
-            row_color = '#EAF3F5' if selected else colors['panel']
+            row_color = '#F1E6D3' if selected else colors['panel']
             row.configure(background=row_color)
             icon.configure(background=row_color)
             label.configure(background=row_color, foreground=colors['text'] if selected else colors['muted'])
@@ -1521,19 +1574,19 @@ def _build_ui(self):
         first, last = warehouse_visible_range(len(rows), columns, card_height, gap, top, height)
         icon_size = max(32, round(48 * scale))
         text_size = max(8, round(9 * scale))
-        quantity_size = max(8, round(8 * scale))
+        quantity_size = max(9, round(9 * scale))
         for index in range(first, last):
             row = rows[index]
             x, y = gap + (index % columns) * (card_width + gap), gap + (index // columns) * (card_height + gap)
             right, bottom = x + card_width, y + card_height
             grade_color = GRADE_COLORS.get('传奇' if row['grade'] == '传说' else row['grade'], colors['muted'])
-            border = '#' + ''.join(f'{round(int(grade_color[i:i+2], 16) * .72 + 255 * .28):02x}' for i in (1, 3, 5))
+            border = '#' + ''.join(f'{round(int(grade_color[i:i+2], 16) * .22 + 255 * .78):02x}' for i in (1, 3, 5))
             selected = self._warehouse_card_selected == (row['itemId'], row['grade'],row.get('deferredUntil',0))
-            radius = max(4, round(5 * scale))
+            radius = max(4, round(6 * scale))
             shape = canvas.create_polygon(x+radius,y, right-radius,y, right,y,right,y+radius,
                 right,bottom-radius,right,bottom, right-radius,bottom,x+radius,bottom,
                 x,bottom,x,bottom-radius,x,y+radius,x,y, smooth=True, splinesteps=16,
-                fill='#FFFFFF', outline=colors['accent'] if selected else border,
+                fill='#FFFDF8' if selected else colors['panel'], outline=colors['accent'] if selected else border,
                 width=2 if selected else 1, tags=('item-card',))
             center = x + card_width / 2
             price_label = row['priceText']
@@ -1542,20 +1595,20 @@ def _build_ui(self):
             elif price_label.startswith('报价失败'):
                 price_label = '报价失败'
             canvas.create_text(center, y + round(13*scale), text=price_label,
-                fill=colors['accent'] if row['priceValue'] is not None else colors['muted'],
+                fill=colors['accent_text'] if row['priceValue'] is not None else colors['muted'],
                 font=('Microsoft YaHei UI', text_size, 'bold'), tags=('item-card',))
             photo = warehouse_item_photo(row['itemId'], icon_size)
             if photo is not None:
                 self._warehouse_card_images.append(photo)
                 canvas.create_image(center, y + round(50*scale), image=photo, tags=('item-card',))
             else:
-                canvas.create_text(center, y + round(50*scale), text='◇', fill='#A4B4C5',
+                canvas.create_text(center, y + round(50*scale), text='◇', fill='#C3CCD6',
                     font=('Segoe UI Symbol', max(20, round(28*scale))), tags=('item-card',))
             canvas.create_text(x+round(7*scale), y+round(83*scale), text='×' + str(row['quantity']),
                 anchor='w', fill=colors['text'], font=('Segoe UI', quantity_size, 'bold'), tags=('item-card',))
             if row.get('deferredQuantity',0):
                 canvas.create_text(right-round(6*scale),y+round(83*scale),
-                    text='禁售×'+str(row['deferredQuantity']),anchor='e',fill='#AA413C',
+                    text='禁售×'+str(row['deferredQuantity']),anchor='e',fill=colors['danger'],
                     font=('Microsoft YaHei UI',max(7,round(7*scale))),tags=('item-card',))
             name_item = canvas.create_text(center, y+round(105*scale), text=row['name'], width=card_width-round(12*scale),
                 justify='center', fill=grade_color, font=('Microsoft YaHei UI', text_size), tags=('item-card',))
@@ -1569,7 +1622,7 @@ def _build_ui(self):
             if row.get('deferredUntil',0):
                 deadline = warehouse_unlock_text(row['deferredUntil'])
                 canvas.create_text(center,y+round(145*scale),text='解禁 '+deadline[:10]+'\n'+deadline[11:16]+' 北京时间',
-                    fill='#AA413C',justify='center',font=('Microsoft YaHei UI',max(7,round(8*scale))),
+                    fill=colors['danger'],justify='center',font=('Microsoft YaHei UI',max(7,round(8*scale))),
                     tags=('item-card',))
             self._warehouse_card_hitboxes.append((x, y, right, bottom, row, shape, border))
 
@@ -1587,11 +1640,11 @@ def _build_ui(self):
         canvas = self.warehouse_canvas
         previous = self._warehouse_card_hovered
         if previous and (not box or previous[5] != box[5]):
-            canvas.itemconfigure(previous[5], fill='#FFFFFF')
+            canvas.itemconfigure(previous[5], fill=colors['panel'])
         self._warehouse_card_hovered = box
         if box:
             row = box[4]
-            canvas.itemconfigure(box[5], fill='#F3F8FA')
+            canvas.itemconfigure(box[5], fill=colors['hover'])
             restriction_note=''
             if row.get('deferredUntil',0)>int(time.time()*1000):
                 local_time=warehouse_unlock_text(row['deferredUntil'])+' 北京时间'
@@ -1603,7 +1656,7 @@ def _build_ui(self):
     def warehouse_card_leave(_event=None):
         previous = self._warehouse_card_hovered
         if previous:
-            self.warehouse_canvas.itemconfigure(previous[5], fill='#FFFFFF')
+            self.warehouse_canvas.itemconfigure(previous[5], fill=colors['panel'])
         self._warehouse_card_hovered = None
         self.warehouse_detail_var.set('悬停查看完整名称、品质、数量与当前缓存报价')
 
@@ -2454,14 +2507,14 @@ def _build_ui(self):
         return original_runtime_health_check(instances)
     self.repair_instance_runtime_health = runtime_health_with_feature_reason
 
-    sidebar = ttk.Frame(self, style='Sidebar.TFrame', padding=(12, 17, 10, 10))
+    sidebar = ttk.Frame(self, style='Sidebar.TFrame', padding=(14, 18, 12, 12))
     sidebar.grid(row=0, column=0, sticky='nsew')
     sidebar.columnconfigure(0, weight=1)
     sidebar.rowconfigure(2, weight=1)
-    sidebar.configure(width=218)
+    sidebar.configure(width=228)
     sidebar.grid_propagate(False)
 
-    brand = ttk.Frame(sidebar, style='Sidebar.TFrame', padding=(5, 3, 3, 18))
+    brand = ttk.Frame(sidebar, style='Sidebar.TFrame', padding=(5, 3, 3, 16))
     brand.grid(row=0, column=0, sticky='ew')
     brand.columnconfigure(0, weight=1)
     self._brand_photo = None
@@ -2475,22 +2528,22 @@ def _build_ui(self):
         ttk.Label(brand, image=self._brand_photo, style='Panel.TLabel').grid(row=0, column=0, sticky='w')
     except Exception:
         ttk.Label(brand, text='TBH助手', style='Panel.TLabel', font=('Microsoft YaHei UI', 14, 'bold')).grid(row=0, column=0, sticky='w')
-    ttk.Separator(sidebar, orient='horizontal').grid(row=1, column=0, sticky='ew', pady=(0, 12))
+    ttk.Separator(sidebar, orient='horizontal').grid(row=1, column=0, sticky='ew', pady=(0, 16))
 
     nav = ttk.Frame(sidebar, style='Sidebar.TFrame')
     nav.grid(row=2, column=0, sticky='new')
     nav.columnconfigure(0, weight=1)
     pages_spec = [
-        ('accounts', '账号', '本机与沙盒实例，按账号连接', '#0087A5'),
-        ('overview', '概览', '运行状态与常用模块', '#B2740E'),
-        ('magic', '魔方', '合成与自动腐蚀设置', '#7B50CC'),
-        ('map', '地图', '门票挑战与地图前往', '#008A9F'),
-        ('drop_preview', '掉落预览', '查看当前关卡的后续掉落队列', '#258A74'),
-        ('warehouse', '仓库', '仓库、交易船与物品查询', '#B66513'),
-        ('stats', '统计', '宝箱与掉落数据汇总', '#2F7CD3'),
-        ('logs', '日志', '自动化运行记录', '#A46B36'),
-        ('settings', '设置/setting', '连接与程序选项', '#5174A7'),
-        ('help', '说明', '使用说明与风险提示', '#3C8B5A'),
+        ('accounts', '账号', '本机与沙盒实例，按账号连接', '#4B5866'),
+        ('overview', '概览', '运行状态与常用模块', '#4B5866'),
+        ('magic', '魔方', '合成与自动腐蚀设置', '#4B5866'),
+        ('map', '地图', '门票挑战与地图前往', '#4B5866'),
+        ('drop_preview', '掉落预览', '查看当前关卡的后续掉落队列', '#4B5866'),
+        ('warehouse', '仓库', '仓库、交易船与物品查询', '#4B5866'),
+        ('stats', '统计', '宝箱与掉落数据汇总', '#4B5866'),
+        ('logs', '日志', '自动化运行记录', '#4B5866'),
+        ('settings', '设置/setting', '连接与程序选项', '#4B5866'),
+        ('help', '说明', '使用说明与风险提示', '#4B5866'),
     ]
     self._ui_pages = {}
     self._ui_page_contents = {}
@@ -2499,7 +2552,7 @@ def _build_ui(self):
 
     def draw_nav_icon(canvas, key, color):
         canvas.delete('all')
-        line = {'fill': color, 'width': 1.8, 'capstyle': 'round', 'joinstyle': 'round'}
+        line = {'fill': color, 'width': 1.6, 'capstyle': 'round', 'joinstyle': 'round'}
         if key == 'accounts':
             canvas.create_rectangle(4, 4, 20, 20, outline=color, width=1.8)
             canvas.create_oval(9, 7, 15, 13, outline=color, width=1.5)
@@ -2548,17 +2601,17 @@ def _build_ui(self):
 
     for index, (key, title, subtitle, icon_color) in enumerate(pages_spec):
         selected = key == 'accounts'
-        row_color = '#EAF3F5' if selected else colors['panel']
+        row_color = '#F1E6D3' if selected else colors['panel']
         row = tk.Frame(nav, background=row_color, bd=0, highlightthickness=0, cursor='hand2')
         row.grid(row=index, column=0, sticky='ew', pady=3)
         row.columnconfigure(2, weight=1)
-        marker = tk.Frame(row, width=3, background=icon_color if selected else row_color)
+        marker = tk.Frame(row, width=3, background=colors['accent'] if selected else row_color)
         marker.grid(row=0, column=0, sticky='nsw')
         icon = tk.Canvas(row, width=24, height=24, background=row_color, highlightthickness=0, borderwidth=0)
-        icon.grid(row=0, column=1, sticky='w', padx=(9, 9), pady=8)
+        icon.grid(row=0, column=1, sticky='w', padx=(10, 10), pady=7)
         draw_nav_icon(icon, key, icon_color)
         label = tk.Label(row, text=title, background=row_color, foreground=colors['text'] if selected else colors['muted'], font=('Microsoft YaHei UI', 10, 'bold' if selected else 'normal'), anchor='w')
-        label.grid(row=0, column=2, sticky='ew', pady=8, padx=(0, 8))
+        label.grid(row=0, column=2, sticky='ew', pady=7, padx=(0, 8))
         action = lambda _event, selected_key=key: self._ui_select_page(selected_key)
         for widget in (row, marker, icon, label):
             widget.bind('<Button-1>', action, add='+')
@@ -2569,45 +2622,45 @@ def _build_ui(self):
     main.grid(row=0, column=1, sticky='nsew')
     main.columnconfigure(0, weight=1)
     main.rowconfigure(1, weight=1)
-    header = ttk.Frame(main, style='TFrame', padding=(24, 15, 18, 11))
+    header = ttk.Frame(main, style='Header.TFrame', padding=(24, 16, 20, 12))
     header.grid(row=0, column=0, sticky='ew')
     header.columnconfigure(0, weight=1)
-    title_box = ttk.Frame(header, style='TFrame')
+    title_box = ttk.Frame(header, style='Header.TFrame')
     title_box.grid(row=0, column=0, sticky='w')
     ttk.Label(title_box, text='TBH  /  CONTROL CENTER', style='Eyebrow.TLabel').grid(row=0, column=0, sticky='w')
     self.page_title_var = tk.StringVar(value='概览')
     self.page_subtitle_var = tk.StringVar(value='运行状态与常用模块')
     ttk.Label(title_box, textvariable=self.page_title_var, style='PageTitle.TLabel').grid(row=1, column=0, sticky='w', pady=(2, 0))
     ttk.Label(title_box, textvariable=self.page_subtitle_var, style='PageSubtitle.TLabel').grid(row=2, column=0, sticky='w', pady=(1, 0))
-    self.header_links = ttk.Frame(title_box, style='TFrame')
+    self.header_links = ttk.Frame(title_box, style='Header.TFrame')
     self.header_links.grid(row=1, column=1, sticky='w', padx=(14, 0))
-    self.github_release_button = ttk.Button(self.header_links, text='GitHub 发布页', style='Utility.TButton',
+    self.github_release_button = ttk.Button(self.header_links, text='GitHub 发布页', style='Ghost.TButton',
         command=lambda: self._open_external_link('https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/latest'))
     self.github_release_button.pack(side='left', padx=(0, 5))
     self.sponsor_button = ttk.Button(self.header_links, text='♥ 支持', style='Sponsor.TButton',
         command=lambda: self._open_external_link('https://ifdian.net/a/yumizhou'))
     self.sponsor_button.pack(side='left')
 
-    top_tools = ttk.Frame(header, style='TFrame')
+    top_tools = ttk.Frame(header, style='Header.TFrame')
     top_tools.grid(row=0, column=1, rowspan=3, sticky='e', padx=(14, 0))
     self.status_var = tk.StringVar(value='等待游戏连接')
     status_pill = ttk.Label(top_tools, textvariable=self.status_var, style='Pill.TLabel', justify='left', wraplength=190)
-    status_pill.grid(row=0, column=0, sticky='e', padx=(0, 5), pady=3)
+    status_pill.grid(row=0, column=0, sticky='ne', padx=(0, 5), pady=3)
     self.auto_state_var = tk.StringVar(value='自动化已停止')
     ttk.Label(top_tools, textvariable=self.auto_state_var, style='PillMuted.TLabel').grid(row=0, column=1, sticky='e', padx=4, pady=3)
     self.auto_start_button = ttk.Button(top_tools, text='一键开启', style='Accent.TButton', command=self.begin_auto_start)
     self.auto_start_button.grid(row=0, column=2, sticky='e', padx=4, pady=3)
     self.start_game_button = ttk.Button(top_tools, text='启动游戏', style='Utility.TButton', command=self.begin_auto_start)
     self.start_game_button.grid(row=0, column=3, sticky='e', padx=4, pady=3)
-    self.stop_all_button = ttk.Button(top_tools, text='全部关闭', style='Utility.TButton', command=self._ui_stop_all)
+    self.stop_all_button = ttk.Button(top_tools, text='全部关闭', style='GhostDanger.TButton', command=self._ui_stop_all)
     self.stop_all_button.grid(row=0, column=4, sticky='e', padx=4, pady=3)
-    self.hide_game_button = ttk.Button(top_tools, text='隐藏游戏窗口', style='Utility.TButton', command=self._ui_toggle_game_windows)
+    self.hide_game_button = ttk.Button(top_tools, text='隐藏游戏窗口', style='Ghost.TButton', command=self._ui_toggle_game_windows)
     self.hide_game_button.grid(row=0, column=5, sticky='e', padx=4, pady=3)
-    self.exit_button = ttk.Button(top_tools, text='退出助手', style='Utility.TButton', command=self.on_close)
+    self.exit_button = ttk.Button(top_tools, text='退出助手', style='GhostDanger.TButton', command=self.on_close)
     self.exit_button.grid(row=0, column=6, sticky='e', padx=(4, 0), pady=3)
 
     self.page_host = ttk.Frame(main, style='TFrame')
-    self.page_host.grid(row=1, column=0, sticky='nsew', padx=(18, 18), pady=(0, 8))
+    self.page_host.grid(row=1, column=0, sticky='nsew', padx=(24, 24), pady=(0, 12))
     self.page_host.columnconfigure(0, weight=1)
     self.page_host.rowconfigure(0, weight=1)
 
@@ -2622,7 +2675,7 @@ def _build_ui(self):
         scroll = ttk.Scrollbar(shell, orient='vertical', command=canvas.yview)
         scroll.grid(row=0, column=1, sticky='ns')
         canvas.configure(yscrollcommand=scroll.set)
-        inner = ttk.Frame(canvas, style='TFrame', padding=(4, 2, 8, 16))
+        inner = ttk.Frame(canvas, style='TFrame', padding=(4, 2, 12, 20))
         inner.columnconfigure(0, weight=1)
         window_id = canvas.create_window((0, 0), window=inner, anchor='nw')
         inner.bind('<Configure>', lambda _event, c=canvas: c.configure(scrollregion=c.bbox('all')))
@@ -2652,7 +2705,7 @@ def _build_ui(self):
 
     self.bind('<MouseWheel>', scroll_active_page, add='+')
 
-    def card(parent, title, subtitle=None, padding=(16, 14)):
+    def card(parent, title, subtitle=None, padding=(18, 16)):
         box = tk.Frame(parent, background=colors['panel'], highlightbackground=colors['border'], highlightthickness=1, bd=0)
         inside = ttk.Frame(box, style='Panel.TFrame', padding=padding)
         inside.pack(fill='both', expand=True)
@@ -2663,13 +2716,16 @@ def _build_ui(self):
             ttk.Label(heading, text=title, style='Panel.TLabel', font=('Microsoft YaHei UI', 10, 'bold')).pack(anchor='w')
         if subtitle:
             ttk.Label(heading, text=subtitle, style='PanelMuted.TLabel', wraplength=900, justify='left').pack(anchor='w', pady=(4, 0))
+        if title:
+            # 28x2 gold rule marks the heading; packed after the heading and before the body.
+            tk.Frame(inside, height=2, width=28, background=colors['accent'], bd=0).pack(anchor='w', pady=(8, 0))
         body = ttk.Frame(inside, style='Panel.TFrame')
-        body.pack(fill='both', expand=True, pady=(8, 0) if title or subtitle else 0)
+        body.pack(fill='both', expand=True, pady=(10, 0) if (title or subtitle) else 0)
         return box, body
 
     def page_heading(parent, title, subtitle):
         ttk.Label(parent, text=title, style='ChallengeHeading.TLabel').grid(row=0, column=0, sticky='w', pady=(5, 2))
-        ttk.Label(parent, text=subtitle, style='Muted.TLabel').grid(row=1, column=0, sticky='w', pady=(0, 12))
+        ttk.Label(parent, text=subtitle, style='Muted.TLabel').grid(row=1, column=0, sticky='w', pady=(0, 16))
 
     for key, _, _, _ in pages_spec:
         self._ui_page_contents[key] = scrollable_page(key)
@@ -2681,35 +2737,35 @@ def _build_ui(self):
     overview.columnconfigure(0, weight=1)
     page_heading(overview, '运行概览', '连接状态、自动化任务与常用入口')
     summary_row = ttk.Frame(overview, style='TFrame')
-    summary_row.grid(row=2, column=0, sticky='ew', pady=(0, 12))
+    summary_row.grid(row=2, column=0, sticky='ew', pady=(0, 16))
     for column in range(3):
         summary_row.columnconfigure(column, weight=1, uniform='summary')
-    status_card, status_body = card(summary_row, '游戏状态', padding=(16, 13))
+    status_card, status_body = card(summary_row, '游戏状态', padding=(18, 16))
     status_card.grid(row=0, column=0, sticky='nsew', padx=(0, 6))
     ttk.Label(status_body, textvariable=self.status_var, style='StatusValue.TLabel', wraplength=310, justify='left').pack(anchor='w', pady=(9, 4))
     ttk.Label(status_body, text='按游戏 PID 连接；沙盒实例使用独立 worker。', style='PanelMuted.TLabel', wraplength=330).pack(anchor='w')
-    automation_card, automation_body = card(summary_row, '自动化', padding=(16, 13))
+    automation_card, automation_body = card(summary_row, '自动化', padding=(18, 16))
     automation_card.grid(row=0, column=1, sticky='nsew', padx=6)
     ttk.Label(automation_body, textvariable=self.auto_state_var, style='StatusValue.TLabel').pack(anchor='w', pady=(9, 4))
     ttk.Label(automation_body, text='合成、开箱、腐蚀、Boss 挑战及交易船规则。', style='PanelMuted.TLabel', wraplength=320).pack(anchor='w')
-    corrosion_card, corrosion_body = card(summary_row, '腐蚀任务', padding=(16, 13))
+    corrosion_card, corrosion_body = card(summary_row, '腐蚀任务', padding=(18, 16))
     corrosion_card.grid(row=0, column=2, sticky='nsew', padx=(6, 0))
     self.corrosion_summary_var = tk.StringVar(value='未启用')
     ttk.Label(corrosion_body, textvariable=self.corrosion_summary_var, style='CardValue.TLabel').pack(anchor='w', pady=(4, 0))
     ttk.Label(corrosion_body, text='按当前腐蚀品级与仓库范围处理。', style='PanelMuted.TLabel', wraplength=320).pack(anchor='w')
 
     links = ttk.Frame(overview, style='TFrame')
-    links.grid(row=3, column=0, sticky='ew', pady=(0, 12))
+    links.grid(row=3, column=0, sticky='ew', pady=(0, 16))
     for column in range(3):
         links.columnconfigure(column, weight=1, uniform='quick')
     for column, (key, title, description) in enumerate((('magic', '魔方', '合成与自动腐蚀'), ('map', '地图', '门票挑战与掉落巡查'), ('warehouse', '仓库', '交易船、存仓与查询'))):
-        box, body = card(links, title, description, padding=(16, 13))
+        box, body = card(links, title, description, padding=(18, 16))
         box.grid(row=0, column=column, sticky='nsew', padx=(0 if column == 0 else 6, 0 if column == 2 else 6))
         ttk.Button(body, text='打开设置  →', style='Utility.TButton', command=lambda selected=key: self._ui_select_page(selected)).pack(fill='x', pady=(12, 0))
-    quick_box, quick_body = card(overview, '快速开始', padding=(16, 13))
-    quick_box.grid(row=4, column=0, sticky='ew', pady=(0, 12))
+    quick_box, quick_body = card(overview, '快速开始', padding=(18, 16))
+    quick_box.grid(row=4, column=0, sticky='ew', pady=(0, 16))
     ttk.Label(quick_body, text='点击“启动游戏”运行已选择的宿主机或沙盒实例；游戏连接后点击“一键开启”应用任务设置。设置变更会同步至已连接实例。', style='PanelMuted.TLabel', wraplength=1050, justify='left').pack(anchor='w')
-    legal_box, legal_body = card(overview, '使用说明', padding=(16, 13))
+    legal_box, legal_body = card(overview, '使用说明', padding=(18, 16))
     legal_box.grid(row=5, column=0, sticky='ew', pady=(0, 8))
     ttk.Label(legal_body, text='请从可信渠道获取程序。自动化操作可能受到游戏规则限制，使用前请阅读相关规则并自行评估账号风险。', style='PanelMuted.TLabel', wraplength=1050, justify='left').pack(anchor='w')
 
@@ -2718,7 +2774,7 @@ def _build_ui(self):
     accounts.columnconfigure(0, weight=1)
     page_heading(accounts, '账号与连接', '本机与 Sandboxie 多开实例，按游戏进程分别连接')
     account_actions, account_actions_body = card(accounts, '实例控制', '按 PID 建立连接；点击“刷新实例”查看当前已连接账号。')
-    account_actions.grid(row=2, column=0, sticky='ew', pady=(0, 12))
+    account_actions.grid(row=2, column=0, sticky='ew', pady=(0, 16))
     self.connect_button = ttk.Button(account_actions_body, text='连接 / 重新扫描', style='Accent.TButton', command=self.attach_async)
     self.connect_button.pack(side='left', padx=(0, 8))
     self.instance_status_button = ttk.Button(account_actions_body, text='查看实例状态', style='Utility.TButton', command=self.open_instance_status, state='disabled')
@@ -2728,12 +2784,12 @@ def _build_ui(self):
     self.account_count_var = tk.StringVar(value='尚未连接游戏实例')
     ttk.Label(account_actions_body, textvariable=self.account_count_var, style='PanelMuted.TLabel').pack(side='right')
     account_list_box, account_list_body = card(accounts, '游戏实例', '连接后显示进程 PID、运行环境和自动化状态。')
-    account_list_box.grid(row=3, column=0, sticky='ew', pady=(0, 12))
+    account_list_box.grid(row=3, column=0, sticky='ew', pady=(0, 16))
     self.account_cards_frame = ttk.Frame(account_list_body, style='Panel.TFrame')
     self.account_cards_frame.pack(fill='both', expand=True, pady=(8, 0))
     self.account_empty_var = tk.StringVar(value='等待连接或刷新实例列表。')
     ttk.Label(self.account_cards_frame, textvariable=self.account_empty_var, style='PanelMuted.TLabel').pack(anchor='w', pady=7)
-    connection_box, connection_body = card(accounts, '连接策略', padding=(16, 12))
+    connection_box, connection_body = card(accounts, '连接策略', padding=(18, 16))
     connection_box.grid(row=4, column=0, sticky='ew', pady=(0, 10))
     self.auto_attach_var = tk.BooleanVar(value=bool(self.cfg.get('autoAttach', False)) if self.license_valid else False)
     self.auto_attach_switch = ttk.Checkbutton(connection_body, text='自动连接发现的游戏进程', variable=self.auto_attach_var, command=self.on_auto_attach_changed)
@@ -2814,7 +2870,7 @@ def _build_ui(self):
                 ttk.Label(context, textvariable=trade_summary_var, style='Panel.TLabel',
                     font=('Microsoft YaHei UI', 9)).grid(row=1, column=0, sticky='w', pady=(3, 0))
                 ttk.Label(context, textvariable=trade_rule_var, style='PanelMuted.TLabel',
-                    font=('Microsoft YaHei UI', 8)).grid(row=2, column=0, sticky='w', pady=(1, 3))
+                    font=('Microsoft YaHei UI', 9), wraplength=430).grid(row=2, column=0, sticky='w', pady=(1, 3))
                 slot_frame = ttk.Frame(context, style='Card.TFrame')
                 slot_frame.grid(row=3, column=0, sticky='w')
                 for slot_column in range(4):
@@ -2870,7 +2926,7 @@ def _build_ui(self):
     magic.columnconfigure(0, weight=1)
     page_heading(magic, '魔方', '装备、首饰、材料合成；腐蚀按类别、品级、仓库范围与报价保护筛选')
     synthesis_box, synthesis_body = card(magic, '自动合成设置', '合成按类别和品级上限执行；未满足条件的物品保持不变。')
-    synthesis_box.grid(row=2, column=0, sticky='ew', pady=(0, 12))
+    synthesis_box.grid(row=2, column=0, sticky='ew', pady=(0, 16))
     self.main_enabled_var = tk.BooleanVar(value=bool(self.cfg.get('mainEnabled', False)) if self.license_valid else False)
     self.main_switch = ttk.Checkbutton(synthesis_body, text='启用自动合成', variable=self.main_enabled_var, command=self.apply_runtime_config)
     self.main_switch.grid(row=0, column=0, sticky='w', padx=(0, 18), pady=3)
@@ -2904,7 +2960,7 @@ def _build_ui(self):
     self.auto_box_interval_var = tk.StringVar(value=str(self.cfg.get('autoBoxCheckIntervalMinutes', 1)))
 
     corrosion_box, corrosion_body = card(magic, '自动腐蚀设置', '按账号检测污染度与仓库占用；候选物品逐项核验类别、品级、保护清单和报价缓存。')
-    corrosion_box.grid(row=3, column=0, sticky='ew', pady=(0, 12))
+    corrosion_box.grid(row=3, column=0, sticky='ew', pady=(0, 16))
     for column in range(4):
         corrosion_body.columnconfigure(column, weight=1 if column in (1, 3) else 0)
     self.auto_corrosion_var = tk.BooleanVar(value=self.cfg.get('autoCorrosion') is True)
@@ -2990,7 +3046,7 @@ def _build_ui(self):
         self.runtime_controls.append((check, 'normal'))
     self.corrosion_status_var = tk.StringVar(value='等待连接')
     resources_box, resources_body = card(magic, '账号资源监测', '按账号分别展示污染度、仓库占用与腐蚀触发状态。')
-    resources_box.grid(row=2, column=0, sticky='ew', pady=(0, 12))
+    resources_box.grid(row=2, column=0, sticky='ew', pady=(0, 16))
     synthesis_box.grid_configure(row=3)
     corrosion_box.grid_configure(row=4)
     resources_body.columnconfigure(0, weight=1)
@@ -3013,10 +3069,10 @@ def _build_ui(self):
         self.corrosion_accounts_tree.heading(key, text=title, anchor=anchor)
         self.corrosion_accounts_tree.column(key, width=width, minwidth=width-15, anchor=anchor,
             stretch=key in ('account', 'warehouse', 'result'))
-    self.corrosion_accounts_tree.tag_configure('ready', foreground='#16834A')
-    self.corrosion_accounts_tree.tag_configure('triggered', foreground='#B96B0A', background='#FFF8EC')
-    self.corrosion_accounts_tree.tag_configure('waiting', foreground='#5C7695')
-    self.corrosion_accounts_tree.tag_configure('error', foreground='#C83B4A', background='#FFF1F2')
+    self.corrosion_accounts_tree.tag_configure('ready', foreground=colors['success'])
+    self.corrosion_accounts_tree.tag_configure('triggered', foreground=colors['warning'])
+    self.corrosion_accounts_tree.tag_configure('waiting', foreground=colors['text_weak'])
+    self.corrosion_accounts_tree.tag_configure('error', foreground=colors['danger'])
     self.corrosion_accounts_tree.grid(row=0, column=0, sticky='nsew')
     resource_scroll = ttk.Scrollbar(resource_table, orient='vertical', command=self.corrosion_accounts_tree.yview)
     resource_scroll.grid(row=0, column=1, sticky='ns')
@@ -3043,7 +3099,7 @@ def _build_ui(self):
     map_columns.columnconfigure(0, weight=1)
     map_columns.columnconfigure(1, weight=1)
     challenge_box, challenge_body = card(map_columns, '门票挑战与 Boss', '各类门票库存严格大于对应门槛时进入目标关卡；入场后由游戏持续战斗，助手不会重复提交挑战。')
-    challenge_box.grid(row=0, column=0, sticky='nsew', padx=(0, 6), pady=(0, 12))
+    challenge_box.grid(row=0, column=0, sticky='nsew', padx=(0, 6), pady=(0, 16))
     self.auto_boss_var = tk.BooleanVar(value=bool(self.cfg.get('autoBoss', False)) if self.license_valid else False)
     self.auto_boss_switch = ttk.Checkbutton(challenge_body, text='启用灵魂石挑战 Boss', variable=self.auto_boss_var, command=self.apply_runtime_config)
     self.auto_boss_switch.pack(anchor='w', pady=3)
@@ -3076,7 +3132,7 @@ def _build_ui(self):
     self.runtime_controls.append((self.map_switch_interval_spin, 'normal'))
 
     plague_box, plague_body = card(map_columns, '瘟疫之地自动前往', '每隔设定时间检查地图；Boss 与南瓜灯峡谷期间不会打断当前挑战。')
-    plague_box.grid(row=0, column=1, sticky='nsew', padx=(6, 0), pady=(0, 12))
+    plague_box.grid(row=0, column=1, sticky='nsew', padx=(6, 0), pady=(0, 16))
     self.auto_plague_map_var = tk.BooleanVar(value=bool(self.cfg.get('autoPlagueMapEnabled', False)) if self.license_valid else False)
     self.auto_plague_map_switch = ttk.Checkbutton(plague_body, text='启用自动前往瘟疫之地',
         variable=self.auto_plague_map_var, command=self.apply_runtime_config)
@@ -3115,18 +3171,18 @@ def _build_ui(self):
     preview_page.columnconfigure(0, weight=1)
     page_heading(preview_page, '掉落预览', '查看当前游戏关卡的待掉落队列与价格巡查；保留原有预览逻辑。')
     ttk.Label(preview_page, text='暂不可用 · 当前版本未适配游戏掉落接口，以下预览内容仅供查看。',
-        foreground='#C83B4A', background='#FFF1F2', anchor='w',
+        foreground=colors['danger'], background=colors['danger_soft'], anchor='w',
         font=('Microsoft YaHei UI', 11, 'bold'), padding=(10, 7)).grid(
-            row=2, column=0, sticky='ew', pady=(0, 12))
+            row=2, column=0, sticky='ew', pady=(0, 16))
     preview_controls_box, preview_controls = card(preview_page, '预览控制', '开启后在连接的游戏实例中读取后续掉落数据。')
-    preview_controls_box.grid(row=3, column=0, sticky='ew', pady=(0, 12))
+    preview_controls_box.grid(row=3, column=0, sticky='ew', pady=(0, 16))
     self.drop_preview_var = tk.BooleanVar(value=bool(self.cfg.get('showDropPreview', False)))
     self.drop_preview_switch = ttk.Checkbutton(preview_controls, text='启用后续掉落预览', variable=self.drop_preview_var, command=self.toggle_drop_preview)
     self.drop_preview_switch.pack(anchor='w', pady=3)
     self.runtime_controls.append((self.drop_preview_switch, 'normal'))
     ttk.Button(preview_controls, text='查看当前游戏状态', style='Utility.TButton', command=self.show_status).pack(anchor='w', pady=(5, 0))
     preview_shell, preview_body = card(preview_page, '后续掉落与价格巡查', padding=(10, 8))
-    preview_shell.grid(row=4, column=0, sticky='ew', pady=(0, 12))
+    preview_shell.grid(row=4, column=0, sticky='ew', pady=(0, 16))
     preview_body.columnconfigure(0, weight=1)
     self._build_drop_preview_panel(parent=preview_body)
     try:
@@ -3145,7 +3201,7 @@ def _build_ui(self):
     for column in range(2):
         warehouse_cards.columnconfigure(column, weight=1, uniform='warehouse')
     stash_box, stash_body = card(warehouse_cards, '自动存仓', '按设定间隔，将背包物品逐件存入有空位的仓库页。')
-    stash_box.grid(row=0, column=0, sticky='nsew', padx=(0, 6), pady=(0, 12))
+    stash_box.grid(row=0, column=0, sticky='nsew', padx=(0, 6), pady=(0, 16))
     ttk.Checkbutton(stash_body, text='自动存放背包物品', variable=self.auto_deposit_unsynthable_var, command=self.apply_runtime_config).pack(anchor='w', pady=(4, 7))
     deposit_interval_row = ttk.Frame(stash_body, style='Panel.TFrame')
     deposit_interval_row.pack(anchor='w', fill='x', pady=(0, 7))
@@ -3170,7 +3226,7 @@ def _build_ui(self):
     self.auto_box_interval_spin.bind('<FocusOut>', lambda _event: self.on_rule_changed())
     self.runtime_controls.append((self.auto_box_interval_spin, 'normal'))
     trade_box, trade_body = card(warehouse_cards, '交易船', '查询参考价格并将符合条件的物品转入游戏内交易船。')
-    trade_box.grid(row=0, column=1, sticky='nsew', padx=(6, 0), pady=(0, 12))
+    trade_box.grid(row=0, column=1, sticky='nsew', padx=(6, 0), pady=(0, 16))
     self.auto_trade_ship_var = tk.BooleanVar(value=bool(self.cfg.get('autoTradeShip', False)) if self.license_valid else False)
     self.auto_trade_ship_switch = ttk.Checkbutton(trade_body, text='自动转入游戏交易船', variable=self.auto_trade_ship_var, command=self.apply_runtime_config)
     self.auto_trade_ship_switch.pack(anchor='w', pady=(4, 8))
@@ -3218,7 +3274,7 @@ def _build_ui(self):
     ttk.Label(trade_body,text='游戏提示限时禁售时自动确认关闭，并按账号/物品记录解禁时间；到期前跳过，到期后恢复候选。',
         style='PanelMuted.TLabel',wraplength=520,justify='left').pack(anchor='w',pady=(5,0))
     inventory_box, inventory_body = card(warehouse, '仓库物品与市场价', '隐藏永久不可交易物品；可交易与限时禁售物品分卡显示，解禁时间为北京时间；报价与交易船共用缓存。')
-    inventory_box.grid(row=3, column=0, sticky='ew', pady=(0, 12))
+    inventory_box.grid(row=3, column=0, sticky='ew', pady=(0, 16))
     inventory_body.columnconfigure(0, weight=1)
     warehouse_filters = ttk.Frame(inventory_body, style='Panel.TFrame')
     warehouse_filters.grid(row=0, column=0, sticky='ew', pady=(0, 7))
@@ -3254,7 +3310,7 @@ def _build_ui(self):
     self.warehouse_price_button.grid(row=0, column=6)
     self.warehouse_status_var = tk.StringVar(value='连接游戏后读取仓库物品')
     ttk.Label(inventory_body, textvariable=self.warehouse_status_var, style='PanelMuted.TLabel').grid(row=1, column=0, sticky='ew', pady=(0, 6))
-    self.warehouse_canvas = tk.Canvas(inventory_body, background='#FFFFFF', height=440,
+    self.warehouse_canvas = tk.Canvas(inventory_body, background=colors['panel'], height=440,
         highlightthickness=1, highlightbackground=colors['border'], borderwidth=0, yscrollincrement=30)
     self.warehouse_canvas.grid(row=2, column=0, sticky='nsew')
     inventory_body.rowconfigure(2, weight=1)
@@ -3283,18 +3339,18 @@ def _build_ui(self):
     page_heading(stats_page, '数据统计', '近24小时与累计宝箱数量；下方汇总游戏确认的掉落物品')
     self.stat_value_vars = {}
     stat_grid = ttk.Frame(stats_page, style='TFrame')
-    stat_grid.grid(row=2, column=0, sticky='ew', pady=(0, 12))
+    stat_grid.grid(row=2, column=0, sticky='ew', pady=(0, 16))
     for column in range(2):
         stat_grid.columnconfigure(column, weight=1, uniform='stats')
     for column, (key, title) in enumerate((('24小时宝箱', '近24小时宝箱'), ('累计宝箱', '累计宝箱'))):
-        box, body = card(stat_grid, title, padding=(15, 12))
+        box, body = card(stat_grid, title, padding=(18, 16))
         box.grid(row=0, column=column, sticky='nsew', padx=(0, 5) if column == 0 else (5, 0))
         value = tk.StringVar(value='0')
         self.stat_value_vars[key] = value
         ttk.Label(body, textvariable=value, style='CardValue.TLabel').pack(anchor='w', pady=(5, 1))
     stats_style = ttk.Style(self)
     self._stats_tab_images = []
-    for background, underline in (('#FFFFFF', '#FFFFFF'), ('#EAF3F5', colors['accent'])):
+    for background, underline in (('#FFFFFF', '#FFFFFF'), ('#FFFFFF', colors['accent'])):
         image = tk.PhotoImage(master=self, width=128, height=4)
         image.put(background, to=(0, 0, 128, 4))
         image.put(underline, to=(0, 2, 128, 4))
@@ -3309,13 +3365,13 @@ def _build_ui(self):
     stats_style.configure('Stats.TNotebook', tabmargins=(0, 0, 0, 0), borderwidth=0,
         background=colors['background'], bordercolor=colors['background'],
         lightcolor=colors['background'], darkcolor=colors['background'])
-    tab_options = {'font': ('Microsoft YaHei UI', 10), 'padding': (16, 9)}
+    tab_options = {'font': ('Microsoft YaHei UI', 10), 'padding': (16, 10)}
     self._ui_base_styles['Stats.TNotebook.Tab'] = dict(tab_options)
     stats_style.configure('Stats.TNotebook.Tab', **tab_options, foreground=colors['muted'])
     stats_style.map('Stats.TNotebook.Tab', expand=[('selected', (0, 0, 0, 0))],
-        foreground=[('selected', colors['accent'])])
+        foreground=[('selected', colors['accent_text'])])
     self.stats_notebook = ttk.Notebook(stats_page, style='Stats.TNotebook')
-    self.stats_notebook.grid(row=3, column=0, sticky='nsew', pady=(0, 12))
+    self.stats_notebook.grid(row=3, column=0, sticky='nsew', pady=(0, 16))
     self.stats_tabs = {}
     for key, title in (('probability', '掉落概率'), ('drops', '掉落记录'), ('rare', '珍品记录')):
         tab = ttk.Frame(self.stats_notebook, style='TFrame', padding=(0, 8, 0, 0))
@@ -3402,7 +3458,7 @@ def _build_ui(self):
     log_card.grid(row=3, column=0, sticky='nsew', pady=(0, 8))
     log_body.columnconfigure(0, weight=1)
     log_body.rowconfigure(0, weight=1)
-    self.log_text = tk.Text(log_body, wrap='word', state='disabled', background=colors['field'], foreground=colors['text'], insertbackground=colors['accent'], selectbackground='#DDECF1', borderwidth=0, highlightthickness=0, padx=12, pady=8, font=('Cascadia Mono', 9), spacing1=1, spacing2=1, spacing3=1, height=18)
+    self.log_text = tk.Text(log_body, wrap='word', state='disabled', background=colors['field'], foreground=colors['text'], insertbackground=colors['accent'], selectbackground=colors['select_bg'], borderwidth=0, highlightthickness=0, padx=14, pady=10, font=('Cascadia Mono', 9), spacing1=1, spacing2=3, spacing3=1, height=18)
     self.log_text.grid(row=0, column=0, sticky='nsew')
     configure_grade_tags(self.log_text)
     log_scroll = ttk.Scrollbar(log_body, orient='vertical', command=self.log_text.yview)
@@ -3414,7 +3470,7 @@ def _build_ui(self):
     settings.columnconfigure(0, weight=1)
     page_heading(settings, '设置 / setting', '程序配置、连接策略与本地文件')
     settings_box, settings_body = card(settings, '连接设置', '选项变更会保存到本地配置文件。')
-    settings_box.grid(row=2, column=0, sticky='ew', pady=(0, 12))
+    settings_box.grid(row=2, column=0, sticky='ew', pady=(0, 16))
     ttk.Checkbutton(settings_body, text='自动连接发现的游戏进程', variable=self.auto_attach_var, command=self.on_auto_attach_changed).pack(anchor='w', pady=3)
     ttk.Checkbutton(settings_body, text='游戏异常退出或窗口卡死后自动重启', variable=self.auto_restart_game_var, command=self.on_auto_restart_changed).pack(anchor='w', pady=3)
     ttk.Checkbutton(settings_body, text='一键开启宿主机游戏', variable=self.auto_start_host_var, command=self.on_auto_start_options_changed).pack(anchor='w', pady=3)
@@ -3443,12 +3499,12 @@ def _build_ui(self):
     ttk.Checkbutton(settings_body, text='游戏连接后立即检查并应用全部任务', variable=self.audit_tasks_on_start_var,
         command=self.on_rule_changed).pack(anchor='w', pady=3)
     config_box, config_body = card(settings, '配置文件', '查看、重新加载或恢复默认设置。')
-    config_box.grid(row=3, column=0, sticky='ew', pady=(0, 12))
+    config_box.grid(row=3, column=0, sticky='ew', pady=(0, 16))
     ttk.Button(config_body, text='打开配置文件', style='Utility.TButton', command=self.open_config_file).pack(side='left')
     ttk.Button(config_body, text='重新加载', style='Utility.TButton', command=self.reload_config).pack(side='left', padx=7)
     ttk.Button(config_body, text='恢复默认配置', style='Danger.TButton', command=self.reset_default_config).pack(side='left', padx=7)
     update_box, update_body = card(settings, '版本更新', '启动时与每 12 小时检测 GitHub 发布页。')
-    update_box.grid(row=4, column=0, sticky='ew', pady=(0, 12))
+    update_box.grid(row=4, column=0, sticky='ew', pady=(0, 16))
     self.auto_update_check_var = tk.BooleanVar(value=self.cfg.get('autoUpdateCheck', True) is not False)
     ttk.Checkbutton(update_body, text='自动检测新版本（每 12 小时）',
         variable=self.auto_update_check_var,
@@ -3469,11 +3525,11 @@ def _build_ui(self):
     help_page.columnconfigure(0, weight=1)
     page_heading(help_page, '使用说明', '本地自动化工具')
     help_box, help_body = card(help_page, '快速使用', padding=(18, 16))
-    help_box.grid(row=2, column=0, sticky='ew', pady=(0, 12))
+    help_box.grid(row=2, column=0, sticky='ew', pady=(0, 16))
     help_text = '1. 启动游戏后，在“账号”页连接本机或 Sandboxie 实例。\n2. 在“魔方”“地图”和“仓库”页分别设置功能与筛选规则。\n3. 点击“一键开启”启动选定游戏；已连接后，勾选项会按游戏进程应用。\n4. 在“日志”和“统计”页查看执行结果。'
     ttk.Label(help_body, text=help_text, style='PanelMuted.TLabel', justify='left', wraplength=1000).pack(anchor='w')
     legal_box, legal_body = card(help_page, '风险提示', padding=(18, 16))
-    legal_box.grid(row=3, column=0, sticky='ew', pady=(0, 12))
+    legal_box.grid(row=3, column=0, sticky='ew', pady=(0, 16))
     ttk.Label(legal_body, text='自动化操作可能受到游戏规则或平台限制。请阅读相关规则并自行评估账号风险。程序仅提供本地自动化能力，不保证游戏服务端接受每项操作。', style='PanelMuted.TLabel', wraplength=1000, justify='left').pack(anchor='w')
     ttk.Label(legal_body, text='TBH助手 · 免费使用   |   版本 ' + str(APP_VERSION), style='PanelMuted.TLabel').pack(anchor='w', pady=(10, 0))
 
