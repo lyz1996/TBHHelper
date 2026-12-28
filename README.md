@@ -18,7 +18,7 @@
 
 新增/修改的诊断与验证脚本：`diagnose_game.py`（只读兼容检查）、`capture_corrosion_143.py`（只读腐蚀抓包）、`test_143_readonly.py` / `test_143_live.py`（只读回归 / 受控实测）、`rebuild_exe.py`（EXE 重建）。完整技术细节见 [1.4.3 适配说明](maintenance/direct-connect/README.md)。
 
-**[下载 1.4.3 兼容版助手 EXE](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases)**（Release 附件）· [原项目](https://github.com/buguniaoOVO/TBHHelper) · [使用说明](docs/QUICKSTART.md)
+**[下载 1.4.3 兼容版助手 EXE](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/download/v1.4.3-compat/TBHHelper-1.4.3-compat-win-x64.exe)** · [Release 说明](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/tag/v1.4.3-compat) · [原项目](https://github.com/buguniaoOVO/TBHHelper) · [使用说明](docs/QUICKSTART.md)
 
 ---
 
