@@ -31,56 +31,64 @@ def main():
 
 def _configure_theme(self):
     colors = {
-        'background': '#F4F6F8',
+        # ── HeroUI 主色族 ────────────────────────────────
+        'primary': '#006FEE',
+        'primary_hover': '#005BC4',
+        'primary_pressed': '#004493',
+        'primary_fg': '#004493',
+        'primary_text': '#005BC4',
+        'primary_soft': '#E6F1FE',
+        'primary_soft_alt': '#CCE3FD',
+        'primary_border': '#BFDBFE',
+        'secondary': '#7828C8',
+        # ── 中性（zinc） ──────────────────────────────────
+        'background': '#F4F4F5',
         'panel': '#FFFFFF',
-        'panel_alt': '#F7F9FB',
-        'field': '#F7F9FB',
-        'border': '#E3E9F0',
-        'text': '#141B22',
-        'muted': '#566472',
-        'accent': '#A9620C',
-        'accent_hover': '#8E5008',
-        'disabled': '#A7B1BD',
-        # Obsidian & Amber additions: ink drives primary actions, gold only marks state.
-        'ink': '#12181F',
-        'ink_hover': '#232E3A',
-        'ink_pressed': '#0A0F14',
-        'accent_text': '#8E5008',
-        'accent_soft': '#FDF6EA',
-        'accent_soft_alt': '#FBF6EC',
-        'accent_line': '#E7D3BB',
-        'accent_border': '#DBBD99',
-        'cool': '#2C6E8F',
-        'cool_soft': '#EAF2F7',
-        'success': '#146C46',
-        'success_soft': '#EAF7F0',
-        'success_border': '#BEE0CC',
-        'warning': '#8A5309',
-        'warning_soft': '#FEF6E7',
-        'warning_border': '#EBD39B',
-        'danger': '#B22B3A',
-        'danger_soft': '#FEF1F2',
-        'danger_border': '#F0C6CC',
-        'hover': '#F2F5F8',
-        'border_strong': '#CBD5E0',
-        'divider': '#EDF1F5',
-        'text_weak': '#64717E',
-        'select_bg': '#EADFCB',
+        'panel_alt': '#F4F4F5',
+        'field': '#F4F4F5',
+        'border': '#E4E4E7',
+        'divider': '#E4E4E7',
+        'border_strong': '#D4D4D8',
+        'hover': '#F4F4F5',
+        'text': '#18181B',
+        'muted': '#52525B',
+        'text_weak': '#6B6B75',
+        'disabled': '#A1A1AA',
+        'disabled_fg': '#8A8A93',
+        # ── 状态族 ────────────────────────────────────────
+        'success': '#0E793C', 'success_fg': '#0E793C', 'success_soft': '#E8FAF0',
+        'success_border': '#B6F0CD', 'success_vivid': '#17C964',
+        'warning': '#8A4B08', 'warning_fg': '#8A4B08', 'warning_soft': '#FEF3D6',
+        'warning_border': '#F0D69B', 'warning_vivid': '#F5A524',
+        'danger': '#C20E4D', 'danger_fg': '#C20E4D', 'danger_soft': '#FEE7EF',
+        'danger_soft_alt': '#FBD9E5', 'danger_border': '#FBCFE1', 'danger_vivid': '#F31260',
+        'cool': '#004493', 'cool_soft': '#E6F1FE',
+        # ── 旧键兼容别名（键名不可删） ────────────────────
+        'ink': '#006FEE', 'ink_hover': '#005BC4', 'ink_pressed': '#004493',
+        'accent': '#006FEE', 'accent_hover': '#005BC4', 'accent_text': '#005BC4',
+        'accent_soft': '#E6F1FE', 'accent_soft_alt': '#EFF6FF',
+        'accent_line': '#DBEAFE', 'accent_border': '#BFDBFE',
+        'select_bg': '#E6F1FE',
+        # ── zinc 参考阶（只在自绘/混色处按名取用） ────────
+        'zinc_50': '#FAFAFA', 'zinc_100': '#F4F4F5', 'zinc_200': '#E4E4E7',
+        'zinc_300': '#D4D4D8', 'zinc_400': '#A1A1AA', 'zinc_500': '#71717A',
+        'zinc_600': '#52525B', 'zinc_700': '#3F3F46', 'zinc_800': '#27272A',
+        'zinc_900': '#18181B',
     }
     UI_COLORS.update(colors)
-    # Preserve the game palette's hues and give text a readable light-theme value.
+    # HeroUI ten-tier grade palette: readable fg on white / soft slot backgrounds.
     GRADE_COLORS.update({
-        '普通': '#5F6672', '罕见': '#3F6B2C', '稀有': '#2A4FA3',
-        '传奇': '#8A4A12', '不朽': '#A3313A', '至宝': '#7038AE',
-        '超凡': '#A82B60', '天界': '#1D6685', '神圣': '#6F5A16',
-        '宇宙': '#255F8C',
+        '普通': '#52525B', '罕见': '#147A39', '稀有': '#1D4ED8',
+        '传奇': '#B23A0A', '不朽': '#BE123C', '至宝': '#7E22CE',
+        '超凡': '#BE185D', '天界': '#0E7490', '神圣': '#7A5D00',
+        '宇宙': '#3730A3',
     })
     if isinstance(GRADE_SLOT_COLORS, dict):
         GRADE_SLOT_COLORS.update({
-            '普通': '#F1F1F2', '罕见': '#EEF2EC', '稀有': '#ECEFF7',
-            '传奇': '#F4EFEA', '不朽': '#F7ECED', '至宝': '#F2EDF8',
-            '超凡': '#F7ECF1', '天界': '#EBF1F4', '神圣': '#F2F0EA',
-            '宇宙': '#EBF1F5',
+            '普通': '#F4F4F5', '罕见': '#F0FDF4', '稀有': '#EFF6FF',
+            '传奇': '#FFF7ED', '不朽': '#FFF1F2', '至宝': '#FAF5FF',
+            '超凡': '#FDF2F8', '天界': '#ECFEFF', '神圣': '#FFFBEB',
+            '宇宙': '#EEF2FF',
         })
     self.configure(background=colors['background'])
     self.tk_setPalette(background=colors['panel'], foreground=colors['text'],
@@ -224,13 +232,16 @@ def _configure_theme(self):
     style.configure('Hero.TLabel', background=colors['background'], foreground=colors['text'], font=('Microsoft YaHei UI', 22, 'bold'))
     style.configure('PageTitle.TLabel', background=colors['panel'], foreground=colors['text'], font=('Microsoft YaHei UI', 21, 'bold'))
     style.configure('PageSubtitle.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
-    style.configure('Sponsor.TButton', background=colors['panel'], foreground=colors['danger'], font=('Microsoft YaHei UI', 10), borderwidth=0, padding=(7, 4))
-    style.map('Sponsor.TButton', foreground=[('active', colors['danger']), ('!disabled', colors['danger'])], background=[('active', colors['danger_soft']), ('!disabled', colors['panel'])])
+    style.configure('Sponsor.TButton', background=colors['panel'], foreground=colors['danger'], font=('Microsoft YaHei UI', 10), borderwidth=1, relief='solid',
+        bordercolor=colors['panel'], lightcolor=colors['panel'], darkcolor=colors['panel'],
+        padding=(5, 2), focuscolor=colors['primary'])
+    style.map('Sponsor.TButton', foreground=[('active', colors['danger']), ('!disabled', colors['danger'])], background=[('active', colors['danger_soft']), ('!disabled', colors['panel'])],
+        bordercolor=[('focus', colors['primary']), ('active', colors['panel']), ('!disabled', colors['panel'])])
     style.configure('CardTitle.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
-    style.configure('CardValue.TLabel', background=colors['panel'], foreground=colors['accent'], font=('Microsoft YaHei UI', 22, 'bold'))
+    style.configure('CardValue.TLabel', background=colors['panel'], foreground=colors['text'], font=('Microsoft YaHei UI', 22, 'bold'))
     style.configure('StatusTitle.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
     style.configure('StatusValue.TLabel', background=colors['panel'], foreground=colors['text'], font=('Microsoft YaHei UI', 11, 'bold'))
-    style.configure('ColumnHeader.TLabel', background=colors['panel'], foreground=colors['accent_text'], font=('Microsoft YaHei UI', 9, 'bold'))
+    style.configure('ColumnHeader.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9, 'bold'))
     style.configure('DrawerTitle.TLabel', background=colors['panel'], foreground=colors['text'], font=('Microsoft YaHei UI', 15, 'bold'))
     style.configure('DrawerSubtitle.TLabel', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
     style.configure('RewardBadge.TLabel', background=colors['accent_soft'], foreground=colors['accent'], font=('Segoe UI Symbol', 17, 'bold'), padding=(7, 5))
@@ -244,62 +255,78 @@ def _configure_theme(self):
     style.configure('RewardName.TLabel', background=colors['panel_alt'], foreground=colors['text'], font=('Microsoft YaHei UI', 9, 'bold'))
     style.configure('RewardPrice.TLabel', background=colors['panel_alt'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9))
     style.configure('RewardOrder.TLabel', background=colors['panel_alt'], foreground=colors['text_weak'], font=('Consolas', 8))
-    style.configure('Pill.TLabel', background=colors['success_soft'], foreground=colors['success'], font=('Microsoft YaHei UI', 9, 'bold'), padding=(10, 6))
-    style.configure('PillMuted.TLabel', background=colors['hover'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9, 'bold'), padding=(10, 6))
+    style.configure('Pill.TLabel', background=colors['primary_soft'], foreground=colors['primary_fg'], font=('Microsoft YaHei UI', 9, 'bold'), padding=(10, 6))
+    style.configure('PillMuted.TLabel', background=colors['panel_alt'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9, 'bold'), padding=(10, 6))
     style.configure('Nav.TButton', background=colors['panel'], foreground=colors['muted'], anchor='w', font=font, borderwidth=0, relief='flat', padding=(12, 10))
-    style.map('Nav.TButton', background=[('active', '#E9EEF3')], foreground=[('active', colors['text'])])
-    style.configure('NavSelected.TButton', background='#F1E6D3', foreground=colors['text'], anchor='w', font=('Microsoft YaHei UI', 10, 'bold'), borderwidth=0, relief='flat', padding=(12, 10))
-    style.map('NavSelected.TButton', background=[('active', '#F1E6D3')], foreground=[('active', colors['text'])])
-    style.configure('TCheckbutton', background=colors['panel'], foreground=colors['text'], font=font, padding=(2, 4), indicatorcolor=colors['border'])
-    style.map('TCheckbutton', background=[('active', colors['panel'])], foreground=[('disabled', '#8B96A3')])
-    style.configure('TButton', background=colors['panel_alt'], foreground=colors['text'], font=font, borderwidth=1, bordercolor=colors['border'], relief='flat', padding=(9, 5))
-    style.map('TButton', background=[('active', '#E9EEF3'), ('pressed', colors['border_strong'])], foreground=[('disabled', '#8B96A3')])
-    style.configure('Utility.TButton', background=colors['panel'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9), borderwidth=1, bordercolor=colors['border'], relief='flat', padding=(7, 4))
-    style.map('Utility.TButton', background=[('active', colors['panel_alt']), ('pressed', colors['border_strong'])], foreground=[('disabled', '#8B96A3')], bordercolor=[('focus', colors['accent'])])
-    style.configure('Ghost.TButton', background=colors['panel'], foreground='#3B4754',
+    style.map('Nav.TButton', background=[('active', colors['panel_alt'])], foreground=[('active', colors['text'])])
+    style.configure('NavSelected.TButton', background=colors['primary_soft'], foreground=colors['primary_fg'], anchor='w', font=('Microsoft YaHei UI', 10, 'bold'), borderwidth=0, relief='flat', padding=(12, 10))
+    style.map('NavSelected.TButton', background=[('active', colors['primary_soft'])], foreground=[('active', colors['primary_fg'])])
+    style.configure('TCheckbutton', background=colors['panel'], foreground=colors['text'], font=font, padding=(2, 4), indicatorcolor=colors['border_strong'])
+    style.map('TCheckbutton', background=[('disabled', colors['panel']), ('focus', colors['primary_soft']),
+                                          ('active', colors['panel'])],
+        foreground=[('disabled', colors['disabled_fg']), ('focus', colors['primary_text'])])
+    style.configure('TButton', background=colors['panel'], foreground=colors['text'], font=font, borderwidth=1, bordercolor=colors['border_strong'], relief='solid', padding=(10, 6), focuscolor=colors['primary'])
+    style.map('TButton', background=[('disabled', colors['panel']), ('pressed', colors['border']), ('active', colors['panel_alt'])],
+        foreground=[('disabled', colors['disabled_fg'])],
+        bordercolor=[('disabled', colors['border']), ('focus', colors['primary']),
+                     ('pressed', colors['primary_border']), ('active', colors['primary_border'])])
+    style.configure('Utility.TButton', background=colors['panel'], foreground=colors['text'], font=('Microsoft YaHei UI', 9), borderwidth=1, bordercolor=colors['border_strong'], relief='solid', padding=(7, 4), focuscolor=colors['primary'])
+    style.map('Utility.TButton', background=[('disabled', colors['panel']), ('pressed', colors['border']), ('active', colors['panel_alt'])],
+        foreground=[('disabled', colors['disabled_fg'])],
+        bordercolor=[('disabled', colors['border']), ('focus', colors['primary']),
+                     ('pressed', colors['primary_border']), ('active', colors['primary_border'])])
+    style.configure('Ghost.TButton', background=colors['panel'], foreground=colors['text'],
         font=('Microsoft YaHei UI', 9), borderwidth=1, relief='solid',
         bordercolor=colors['panel'], lightcolor=colors['panel'], darkcolor=colors['panel'],
-        padding=(7, 4), focuscolor=colors['accent'])
+        padding=(7, 4), focuscolor=colors['primary'])
     style.map('Ghost.TButton',
-        background=[('active', '#E9EEF3'), ('pressed', '#DFE6EC')],
-        foreground=[('active', colors['text']), ('disabled', '#8B96A3')],
-        bordercolor=[('focus', colors['accent']), ('active', colors['border']),
-                     ('pressed', colors['border_strong']), ('disabled', colors['divider'])])
+        background=[('disabled', colors['panel']), ('pressed', colors['border']), ('active', colors['panel_alt'])],
+        foreground=[('disabled', colors['disabled_fg'])],
+        bordercolor=[('disabled', colors['panel']), ('focus', colors['primary']),
+                     ('pressed', colors['border']), ('active', colors['panel_alt'])])
     style.configure('GhostDanger.TButton', background=colors['panel'], foreground=colors['danger'],
         font=('Microsoft YaHei UI', 9), borderwidth=1, relief='solid',
         bordercolor=colors['panel'], lightcolor=colors['panel'], darkcolor=colors['panel'],
-        padding=(7, 4), focuscolor=colors['accent'])
+        padding=(7, 4), focuscolor=colors['danger'])
     style.map('GhostDanger.TButton',
-        background=[('active', colors['danger_soft']), ('pressed', colors['danger_soft'])],
-        foreground=[('active', colors['danger']), ('disabled', '#8B96A3')],
-        bordercolor=[('focus', colors['accent']), ('active', colors['border']),
-                     ('pressed', colors['border_strong']), ('disabled', colors['divider'])])
-    style.configure('Accent.TButton', background=colors['ink'], foreground='#FFFFFF', font=('Microsoft YaHei UI', 10, 'bold'), borderwidth=1, relief='solid', bordercolor=colors['accent_hover'], lightcolor=colors['accent_hover'], darkcolor=colors['accent_hover'], padding=(12, 7), focuscolor='#F0DFC0')
-    style.map('Accent.TButton', background=[('active', colors['ink_hover']), ('pressed', colors['ink_pressed']), ('disabled', '#E7EBF0')], foreground=[('disabled', '#8B96A3')], bordercolor=[('focus', '#E7D3BB'), ('disabled', colors['divider'])])
-    style.configure('Danger.TButton', background=colors['danger_soft'], foreground=colors['danger'], font=('Microsoft YaHei UI', 9, 'bold'), borderwidth=1, bordercolor=colors['danger_border'], relief='flat', padding=(8, 5))
-    style.map('Danger.TButton', background=[('active', '#FFE6E9')], foreground=[('disabled', '#8B96A3')])
-    style.configure('TCombobox', fieldbackground=colors['field'], background=colors['panel_alt'], foreground=colors['text'], arrowcolor=colors['accent'], bordercolor='#8C99A8', lightcolor='#8C99A8', darkcolor='#8C99A8', relief='flat', borderwidth=1, padding=(8, 4), arrowsize=12, font=font)
-    style.map('TCombobox', fieldbackground=[('disabled', colors['panel']), ('readonly', colors['field'])], background=[('active', colors['panel_alt']), ('readonly', colors['panel'])], foreground=[('disabled', '#8B96A3'), ('readonly', colors['text'])], bordercolor=[('focus', colors['accent']), ('!focus', '#8C99A8')], arrowcolor=[('disabled', colors['disabled']), ('active', colors['accent_hover']), ('!active', colors['accent'])])
-    style.configure('TEntry', fieldbackground=colors['field'], foreground=colors['text'], bordercolor='#8C99A8', lightcolor='#8C99A8', darkcolor='#8C99A8', relief='flat', borderwidth=1, insertcolor=colors['accent'], padding=5, font=font)
-    style.map('TEntry', bordercolor=[('focus', colors['accent']), ('!focus', '#8C99A8')])
-    style.configure('TSpinbox', fieldbackground=colors['field'], background=colors['panel_alt'], foreground=colors['text'], arrowcolor=colors['accent'], bordercolor='#8C99A8', lightcolor='#8C99A8', darkcolor='#8C99A8', relief='flat', borderwidth=1, insertcolor=colors['accent'], padding=5, arrowsize=11, font=font)
-    style.map('TSpinbox', fieldbackground=[('disabled', colors['panel']), ('readonly', colors['field'])], foreground=[('disabled', '#8B96A3')], bordercolor=[('focus', colors['accent']), ('!focus', '#8C99A8')], arrowcolor=[('disabled', colors['disabled']), ('active', colors['accent_hover']), ('!active', colors['accent'])])
-    style.configure('Challenge.TEntry', foreground=colors['accent_text'], font=('Segoe UI', 10, 'bold'), padding=(7, 5))
+        background=[('disabled', colors['panel']), ('pressed', colors['danger_soft_alt']), ('active', colors['danger_soft'])],
+        foreground=[('disabled', colors['disabled_fg'])],
+        bordercolor=[('disabled', colors['panel']), ('focus', colors['danger']),
+                     ('pressed', colors['danger_border']), ('active', colors['danger_soft'])])
+    style.configure('Accent.TButton', background=colors['primary'], foreground='#FFFFFF', font=('Microsoft YaHei UI', 10, 'bold'), borderwidth=1, relief='solid', bordercolor=colors['primary'], lightcolor=colors['primary'], darkcolor=colors['primary'], padding=(12, 7), focuscolor=colors['primary_soft_alt'])
+    style.map('Accent.TButton', background=[('disabled', colors['panel_alt']), ('pressed', colors['primary_pressed']), ('active', colors['primary_hover'])],
+        foreground=[('disabled', colors['disabled_fg'])],
+        bordercolor=[('disabled', colors['border']), ('pressed', colors['primary_pressed']),
+                     ('active', colors['primary_hover']), ('focus', colors['primary_pressed'])],
+        lightcolor=[('disabled', colors['panel_alt'])], darkcolor=[('disabled', colors['panel_alt'])])
+    style.configure('Danger.TButton', background=colors['danger_soft'], foreground=colors['danger'], font=('Microsoft YaHei UI', 9, 'bold'), borderwidth=1, bordercolor=colors['danger_border'], relief='solid', padding=(8, 5), focuscolor=colors['danger'])
+    style.map('Danger.TButton', background=[('disabled', colors['danger_soft']), ('pressed', colors['danger_soft_alt']), ('active', colors['danger_soft_alt'])],
+        foreground=[('disabled', colors['disabled_fg'])],
+        bordercolor=[('disabled', colors['danger_border']), ('focus', colors['danger']),
+                     ('pressed', colors['danger']), ('active', colors['danger_border'])])
+    style.configure('TCombobox', fieldbackground=colors['field'], background=colors['field'], foreground=colors['text'], arrowcolor=colors['muted'], bordercolor=colors['border_strong'], lightcolor=colors['border_strong'], darkcolor=colors['border_strong'], relief='flat', borderwidth=1, padding=(8, 4), arrowsize=12, font=font)
+    style.map('TCombobox', fieldbackground=[('disabled', colors['panel']), ('readonly', colors['field'])], background=[('active', colors['panel_alt']), ('readonly', colors['field'])], foreground=[('disabled', colors['disabled_fg']), ('readonly', colors['text'])], bordercolor=[('disabled', colors['border']), ('focus', colors['primary'])], lightcolor=[('focus', colors['primary'])], darkcolor=[('focus', colors['primary'])], arrowcolor=[('disabled', colors['disabled']), ('active', colors['primary']), ('!active', colors['muted'])])
+    style.configure('TEntry', fieldbackground=colors['field'], foreground=colors['text'], bordercolor=colors['border_strong'], lightcolor=colors['border_strong'], darkcolor=colors['border_strong'], relief='flat', borderwidth=1, insertcolor=colors['primary'], padding=5, font=font)
+    style.map('TEntry', bordercolor=[('focus', colors['primary'])], lightcolor=[('focus', colors['primary'])], darkcolor=[('focus', colors['primary'])])
+    style.configure('TSpinbox', fieldbackground=colors['field'], background=colors['field'], foreground=colors['text'], arrowcolor=colors['muted'], bordercolor=colors['border_strong'], lightcolor=colors['border_strong'], darkcolor=colors['border_strong'], relief='flat', borderwidth=1, insertcolor=colors['primary'], padding=5, arrowsize=11, font=font)
+    style.map('TSpinbox', fieldbackground=[('disabled', colors['panel']), ('readonly', colors['field'])], foreground=[('disabled', colors['disabled_fg'])], bordercolor=[('disabled', colors['border']), ('focus', colors['primary'])], lightcolor=[('focus', colors['primary'])], darkcolor=[('focus', colors['primary'])], arrowcolor=[('disabled', colors['disabled']), ('active', colors['primary']), ('!active', colors['muted'])])
+    style.configure('Challenge.TEntry', foreground=colors['primary_fg'], font=('Segoe UI', 10, 'bold'), padding=(7, 5))
     style.configure('ChallengeHeading.TLabel', background=colors['background'], foreground=colors['text'], font=('Microsoft YaHei UI', 16, 'bold'))
     style.configure('TSeparator', background=colors['border'])
     style.configure('Treeview', background=colors['panel'], fieldbackground=colors['panel'], foreground=colors['text'], bordercolor=colors['border'], rowheight=32, font=font)
     style.map('Treeview', background=[('selected', colors['select_bg'])], foreground=[])
-    style.configure('Treeview.Heading', background=colors['panel_alt'], foreground='#4A5866', font=('Microsoft YaHei UI', 9, 'bold'), padding=(8, 7), relief='flat')
+    style.configure('Treeview.Heading', background=colors['panel_alt'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9, 'bold'), padding=(8, 7), relief='flat')
     style.configure('Warehouse.Treeview', background=colors['panel'], fieldbackground=colors['panel'], foreground=colors['text'], borderwidth=0, rowheight=36, font=('Microsoft YaHei UI', 10))
     style.map('Warehouse.Treeview', background=[('selected', colors['select_bg'])], foreground=[])
-    style.configure('Warehouse.Treeview.Heading', background=colors['panel_alt'], foreground='#4A5866', font=('Microsoft YaHei UI', 10, 'bold'), padding=(10, 8), relief='flat')
+    style.configure('Warehouse.Treeview.Heading', background=colors['panel_alt'], foreground=colors['muted'], font=('Microsoft YaHei UI', 10, 'bold'), padding=(10, 8), relief='flat')
     style.configure('Stats.Treeview', background=colors['panel'], fieldbackground=colors['panel'], foreground=colors['text'], borderwidth=0, rowheight=34, font=('Microsoft YaHei UI', 9))
     style.map('Stats.Treeview', background=[('selected', colors['select_bg'])], foreground=[])
-    style.configure('Stats.Treeview.Heading', background=colors['panel_alt'], foreground='#4A5866', font=('Microsoft YaHei UI', 9, 'bold'), padding=(9, 7), relief='flat')
+    style.configure('Stats.Treeview.Heading', background=colors['panel_alt'], foreground=colors['muted'], font=('Microsoft YaHei UI', 9, 'bold'), padding=(9, 7), relief='flat')
     style.configure('TNotebook', background=colors['background'], borderwidth=0)
-    style.configure('TNotebook.Tab', background=colors['panel'], foreground=colors['muted'], font=font, padding=(18, 10))
-    style.map('TNotebook.Tab', background=[('selected', colors['panel_alt'])], foreground=[('selected', colors['accent_text'])])
-    style.configure('TradeSlot.TLabel', background=colors['panel_alt'], foreground=colors['muted'],
+    style.configure('TNotebook.Tab', background=colors['panel'], foreground=colors['muted'], font=font, padding=(18, 10), focuscolor=colors['primary'])
+    style.map('TNotebook.Tab', background=[('selected', colors['panel'])],
+        foreground=[('selected', colors['primary_text']), ('active', colors['text'])])
+    style.configure('TradeSlot.TLabel', background=colors['panel'], foreground=colors['muted'],
         font=('Microsoft YaHei UI', 8), padding=(4, 3))
     style.configure('TradeSlotFree.TLabel', background=colors['success_soft'], foreground=colors['success'],
         font=('Microsoft YaHei UI', 8), padding=(4, 3))
@@ -309,7 +336,7 @@ def _configure_theme(self):
         font=('Microsoft YaHei UI', 8, 'bold'), padding=(4, 3))
     style.configure('TradeSlotPending.TLabel', background=colors['cool_soft'], foreground=colors['cool'],
         font=('Microsoft YaHei UI', 8), padding=(4, 3))
-    style.configure('TradeSlotUnknown.TLabel', background=colors['panel_alt'], foreground=colors['muted'],
+    style.configure('TradeSlotUnknown.TLabel', background=colors['panel'], foreground=colors['muted'],
         font=('Microsoft YaHei UI', 8), padding=(4, 3))
     for grade in GRADE_COLORS:
         key = grade_style_key(grade)
@@ -318,9 +345,59 @@ def _configure_theme(self):
         style.configure(f'RewardMeta.{key}.TLabel', background=colors['panel_alt'], foreground=color, font=('Microsoft YaHei UI', 8))
         style.configure(f'RewardIcon.{key}.TLabel', background=GRADE_SLOT_COLORS.get(grade, colors['panel_alt']), foreground=color, font=('Segoe UI Symbol', 13, 'bold'), padding=0)
         style.configure(f'Grade.{key}.TCombobox', foreground=color)
-        style.map(f'Grade.{key}.TCombobox', foreground=[('disabled', '#8B96A3'), ('readonly', color)])
+        style.map(f'Grade.{key}.TCombobox', foreground=[('disabled', colors['disabled_fg']), ('readonly', color)])
     style.configure('TLabelframe', background=colors['panel'], bordercolor=colors['border'], relief='solid', borderwidth=1)
     style.configure('TLabelframe.Label', background=colors['panel'], foreground=colors['text'], font=('Microsoft YaHei UI', 10, 'bold'), padding=(4, 0))
+    # HeroUI 圆角卡（路线 C）：4 张 12x12 角贴图（左上/右上/左下/右下，1:1 贴图不缩放）
+    # + 4 条 1px 直边，全部 place() 定位。半径 10、1px zinc-200 弧线、弧外画布色、
+    # 弧内 alpha=0（不遮正文）。像素用圆角矩形 SDF 逐点算出后 4x 超采样面积平均缩回
+    # （PIL ImageDraw 未打包进 EXE，不能用 ImageDraw.rounded_rectangle）。
+    # 注意：ttk 图像元素 9-slice（路线 B）实测会让启动 6s→64s、巡检卡顿，已弃用，勿回退。
+    self._card_corner_images = {}
+    try:
+        from PIL import Image, ImageTk
+        corner_supersample = 4
+        corner_size, corner_radius, corner_border = 12, 10, 1
+        corner_big = corner_size * corner_supersample
+
+        def corner_rgb(color):
+            return tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+
+        corner_panel, corner_edge, corner_back = (corner_rgb(colors['panel']), corner_rgb(colors['border']),
+                                                 corner_rgb(colors['background']))
+        corner_c = corner_radius * corner_supersample
+        corner_r = corner_radius * corner_supersample
+        corner_b = corner_border * corner_supersample
+        corner_pixels = []
+        for corner_y in range(corner_big):
+            corner_py = corner_y + 0.5
+            for corner_x in range(corner_big):
+                corner_px = corner_x + 0.5
+                if corner_px > corner_c or corner_py > corner_c:
+                    if corner_px <= corner_b or corner_py <= corner_b:
+                        corner_pixels.append(corner_edge + (255,))
+                    else:
+                        corner_pixels.append(corner_panel + (0,))
+                else:
+                    corner_dist = ((corner_c - corner_px) ** 2 + (corner_c - corner_py) ** 2) ** 0.5
+                    if corner_dist > corner_r:
+                        corner_pixels.append(corner_back + (255,))
+                    elif corner_dist > corner_r - corner_b:
+                        corner_pixels.append(corner_edge + (255,))
+                    else:
+                        corner_pixels.append(corner_panel + (0,))
+        corner_image = Image.new('RGBA', (corner_big, corner_big))
+        corner_image.putdata(corner_pixels)
+        corner_nw = corner_image.resize((corner_size, corner_size), Image.Resampling.BOX)
+        corner_transpose = getattr(Image, 'Transpose', Image)
+        self._card_corner_images = {
+            'nw': ImageTk.PhotoImage(corner_nw, master=self),
+            'ne': ImageTk.PhotoImage(corner_nw.transpose(corner_transpose.FLIP_LEFT_RIGHT), master=self),
+            'sw': ImageTk.PhotoImage(corner_nw.transpose(corner_transpose.FLIP_TOP_BOTTOM), master=self),
+            'se': ImageTk.PhotoImage(corner_nw.transpose(corner_transpose.ROTATE_180), master=self),
+        }
+    except Exception:
+        self._card_corner_images = {}
     def make_switch_image(track_color, knob_color, knob_x, width=48, height=26):
         from PIL import Image, ImageTk
         supersample = 6
@@ -344,10 +421,10 @@ def _configure_theme(self):
         return ImageTk.PhotoImage(image, master=self)
 
     switch_specs = {
-        'off': ('#C9D3DD', '#FFFFFF', 12),
-        'on': (colors['accent'], '#FFFFFF', 36),
-        'disabled_off': ('#E2E7ED', '#F4F6F8', 12),
-        'disabled_on': ('#E4D3B8', '#FFFFFF', 36),
+        'off': (colors['zinc_300'], '#FFFFFF', 12),
+        'on': (colors['primary'], '#FFFFFF', 36),
+        'disabled_off': (colors['border'], colors['panel_alt'], 12),
+        'disabled_on': (colors['primary_border'], '#FFFFFF', 36),
     }
 
     self._switch_images = {
@@ -409,8 +486,8 @@ def _configure_theme(self):
     style.configure('TrayTitle.TLabel', background=colors['panel'], foreground=colors['text'], font=('Segoe UI', 10, 'bold'))
     style.configure('Tray.TButton', font=('Microsoft YaHei UI', 9), padding=(5, 3), width=5)
     for scrollbar_style in ('TScrollbar', 'Vertical.TScrollbar', 'Horizontal.TScrollbar'):
-        style.configure(scrollbar_style, background='#D5DDE5', troughcolor=colors['panel_alt'], arrowcolor='#8A96A3', bordercolor=colors['panel_alt'], lightcolor='#D5DDE5', darkcolor='#D5DDE5', relief='flat')
-        style.map(scrollbar_style, background=[('active', '#BAC6D2')])
+        style.configure(scrollbar_style, background=colors['border_strong'], troughcolor=colors['panel_alt'], arrowcolor=colors['muted'], bordercolor=colors['panel_alt'], lightcolor=colors['border_strong'], darkcolor=colors['border_strong'], relief='flat')
+        style.map(scrollbar_style, background=[('active', colors['disabled'])])
     self.option_add('*Listbox.background', colors['field'])
     self.option_add('*Listbox.foreground', colors['text'])
     self.option_add('*Listbox.selectBackground', colors['select_bg'])
@@ -949,11 +1026,12 @@ def _build_ui(self):
         for page_key, widgets in self._navigation_buttons.items():
             row, icon, label, marker = widgets
             selected = page_key == key
-            row_color = '#F1E6D3' if selected else colors['panel']
+            row_color = colors['primary_soft'] if selected else colors['panel']
             row.configure(background=row_color)
             icon.configure(background=row_color)
-            label.configure(background=row_color, foreground=colors['text'] if selected else colors['muted'])
-            marker.configure(background=colors['accent'] if selected else row_color)
+            label.configure(background=row_color, foreground=colors['primary_fg'] if selected else colors['muted'])
+            marker.configure(background=colors['primary'] if selected else row_color)
+            draw_nav_icon(icon, page_key, colors['primary'] if selected else colors['muted'])
         if key == 'accounts':
             self.refresh_account_cards()
             request_account_dashboard(True, manual=True)
@@ -1337,7 +1415,7 @@ def _build_ui(self):
                     row['map'] or '未知地图', drop_row_time(row)), grade))
             render_drop_table(tree, drop_rows)
             color_map = dict(GRADE_COLORS)
-            color_map['传说'] = GRADE_COLORS.get('传奇', '#B87230')
+            color_map['传说'] = GRADE_COLORS.get('传奇', colors['danger'])
             if not getattr(tree, '_stats_grade_tags_set', False):
                 for grade, color in color_map.items():
                     tree.tag_configure(f'drop_grade_{grade}', foreground=color)
@@ -1575,18 +1653,20 @@ def _build_ui(self):
         icon_size = max(32, round(48 * scale))
         text_size = max(8, round(9 * scale))
         quantity_size = max(9, round(9 * scale))
+        panel_rgb = (int(colors['panel'][1:3], 16), int(colors['panel'][3:5], 16), int(colors['panel'][5:7], 16))
         for index in range(first, last):
             row = rows[index]
             x, y = gap + (index % columns) * (card_width + gap), gap + (index // columns) * (card_height + gap)
             right, bottom = x + card_width, y + card_height
             grade_color = GRADE_COLORS.get('传奇' if row['grade'] == '传说' else row['grade'], colors['muted'])
-            border = '#' + ''.join(f'{round(int(grade_color[i:i+2], 16) * .22 + 255 * .78):02x}' for i in (1, 3, 5))
+            border = '#' + ''.join(f'{round(int(grade_color[i:i+2], 16) * .22 + panel_rgb[position] * .78):02x}'
+                                   for position, i in enumerate((1, 3, 5)))
             selected = self._warehouse_card_selected == (row['itemId'], row['grade'],row.get('deferredUntil',0))
             radius = max(4, round(6 * scale))
             shape = canvas.create_polygon(x+radius,y, right-radius,y, right,y,right,y+radius,
                 right,bottom-radius,right,bottom, right-radius,bottom,x+radius,bottom,
                 x,bottom,x,bottom-radius,x,y+radius,x,y, smooth=True, splinesteps=16,
-                fill='#FFFDF8' if selected else colors['panel'], outline=colors['accent'] if selected else border,
+                fill=colors['primary_soft'] if selected else colors['panel'], outline=colors['primary'] if selected else border,
                 width=2 if selected else 1, tags=('item-card',))
             center = x + card_width / 2
             price_label = row['priceText']
@@ -1602,7 +1682,7 @@ def _build_ui(self):
                 self._warehouse_card_images.append(photo)
                 canvas.create_image(center, y + round(50*scale), image=photo, tags=('item-card',))
             else:
-                canvas.create_text(center, y + round(50*scale), text='◇', fill='#C3CCD6',
+                canvas.create_text(center, y + round(50*scale), text='◇', fill=colors['disabled'],
                     font=('Segoe UI Symbol', max(20, round(28*scale))), tags=('item-card',))
             canvas.create_text(x+round(7*scale), y+round(83*scale), text='×' + str(row['quantity']),
                 anchor='w', fill=colors['text'], font=('Segoe UI', quantity_size, 'bold'), tags=('item-card',))
@@ -2534,16 +2614,16 @@ def _build_ui(self):
     nav.grid(row=2, column=0, sticky='new')
     nav.columnconfigure(0, weight=1)
     pages_spec = [
-        ('accounts', '账号', '本机与沙盒实例，按账号连接', '#4B5866'),
-        ('overview', '概览', '运行状态与常用模块', '#4B5866'),
-        ('magic', '魔方', '合成与自动腐蚀设置', '#4B5866'),
-        ('map', '地图', '门票挑战与地图前往', '#4B5866'),
-        ('drop_preview', '掉落预览', '查看当前关卡的后续掉落队列', '#4B5866'),
-        ('warehouse', '仓库', '仓库、交易船与物品查询', '#4B5866'),
-        ('stats', '统计', '宝箱与掉落数据汇总', '#4B5866'),
-        ('logs', '日志', '自动化运行记录', '#4B5866'),
-        ('settings', '设置/setting', '连接与程序选项', '#4B5866'),
-        ('help', '说明', '使用说明与风险提示', '#4B5866'),
+        ('accounts', '账号', '本机与沙盒实例，按账号连接', colors['muted']),
+        ('overview', '概览', '运行状态与常用模块', colors['muted']),
+        ('magic', '魔方', '合成与自动腐蚀设置', colors['muted']),
+        ('map', '地图', '门票挑战与地图前往', colors['muted']),
+        ('drop_preview', '掉落预览', '查看当前关卡的后续掉落队列', colors['muted']),
+        ('warehouse', '仓库', '仓库、交易船与物品查询', colors['muted']),
+        ('stats', '统计', '宝箱与掉落数据汇总', colors['muted']),
+        ('logs', '日志', '自动化运行记录', colors['muted']),
+        ('settings', '设置/setting', '连接与程序选项', colors['muted']),
+        ('help', '说明', '使用说明与风险提示', colors['muted']),
     ]
     self._ui_pages = {}
     self._ui_page_contents = {}
@@ -2601,16 +2681,16 @@ def _build_ui(self):
 
     for index, (key, title, subtitle, icon_color) in enumerate(pages_spec):
         selected = key == 'accounts'
-        row_color = '#F1E6D3' if selected else colors['panel']
+        row_color = colors['primary_soft'] if selected else colors['panel']
         row = tk.Frame(nav, background=row_color, bd=0, highlightthickness=0, cursor='hand2')
         row.grid(row=index, column=0, sticky='ew', pady=3)
         row.columnconfigure(2, weight=1)
-        marker = tk.Frame(row, width=3, background=colors['accent'] if selected else row_color)
+        marker = tk.Frame(row, width=3, background=colors['primary'] if selected else row_color)
         marker.grid(row=0, column=0, sticky='nsw')
         icon = tk.Canvas(row, width=24, height=24, background=row_color, highlightthickness=0, borderwidth=0)
         icon.grid(row=0, column=1, sticky='w', padx=(10, 10), pady=7)
-        draw_nav_icon(icon, key, icon_color)
-        label = tk.Label(row, text=title, background=row_color, foreground=colors['text'] if selected else colors['muted'], font=('Microsoft YaHei UI', 10, 'bold' if selected else 'normal'), anchor='w')
+        draw_nav_icon(icon, key, colors['primary'] if selected else icon_color)
+        label = tk.Label(row, text=title, background=row_color, foreground=colors['primary_fg'] if selected else colors['muted'], font=('Microsoft YaHei UI', 10, 'bold' if selected else 'normal'), anchor='w')
         label.grid(row=0, column=2, sticky='ew', pady=7, padx=(0, 8))
         action = lambda _event, selected_key=key: self._ui_select_page(selected_key)
         for widget in (row, marker, icon, label):
@@ -2706,9 +2786,37 @@ def _build_ui(self):
     self.bind('<MouseWheel>', scroll_active_page, add='+')
 
     def card(parent, title, subtitle=None, padding=(18, 16)):
-        box = tk.Frame(parent, background=colors['panel'], highlightbackground=colors['border'], highlightthickness=1, bd=0)
-        inside = ttk.Frame(box, style='Panel.TFrame', padding=padding)
-        inside.pack(fill='both', expand=True)
+        # Route C：圆角卡 = tk.Frame 外框 + 4 张 12x12 角贴图（1:1 贴图，不缩放）+ 4 条 1px 直边，
+        # 装饰件全部 place() 定位、不进 pack/grid（不参与内容布局、不拦事件）。
+        # 角贴图与直边在 _configure_theme 里生成；box 不设 highlight 环（避免路线 A 那种盖不住的方角）。
+        # 内容用 inside padding = padding + 1，补齐旧「1px highlight + padding」的外框尺寸，逐像素一致。
+        # kill switch：radius = 0 或角贴图缺失 → 回退到直角 tk.Frame + highlight 路径。
+        radius = 10
+        pad_x, pad_y = padding if isinstance(padding, (tuple, list)) else (padding, padding)
+        corners = getattr(self, '_card_corner_images', None) or {}
+        if radius > 0 and len(corners) == 4:
+            box = tk.Frame(parent, background=colors['panel'], highlightthickness=0, bd=0)
+            inside = ttk.Frame(box, style='Panel.TFrame', padding=(pad_x + 1, pad_y + 1))
+            inside.pack(fill='both', expand=True)
+            for corner_key, corner_anchor, corner_pos in (
+                    ('nw', 'nw', {'x': 0, 'y': 0}),
+                    ('ne', 'ne', {'relx': 1.0, 'x': 0, 'y': 0}),
+                    ('sw', 'sw', {'x': 0, 'rely': 1.0, 'y': 0}),
+                    ('se', 'se', {'relx': 1.0, 'rely': 1.0, 'x': 0, 'y': 0})):
+                tk.Label(box, image=corners[corner_key], bd=0, highlightthickness=0, takefocus=0,
+                         background=colors['panel']).place(anchor=corner_anchor, **corner_pos)
+            tk.Frame(box, height=1, background=colors['border'], bd=0, highlightthickness=0, takefocus=0).place(
+                x=radius, y=0, relwidth=1.0, width=-2 * radius, height=1, anchor='nw')
+            tk.Frame(box, height=1, background=colors['border'], bd=0, highlightthickness=0, takefocus=0).place(
+                x=radius, rely=1.0, y=-1, relwidth=1.0, width=-2 * radius, height=1, anchor='nw')
+            tk.Frame(box, width=1, background=colors['border'], bd=0, highlightthickness=0, takefocus=0).place(
+                x=0, y=radius, relheight=1.0, height=-2 * radius, width=1, anchor='nw')
+            tk.Frame(box, width=1, background=colors['border'], bd=0, highlightthickness=0, takefocus=0).place(
+                relx=1.0, x=-1, y=radius, relheight=1.0, height=-2 * radius, width=1, anchor='nw')
+        else:
+            box = tk.Frame(parent, background=colors['panel'], highlightbackground=colors['border'], highlightthickness=1, bd=0)
+            inside = ttk.Frame(box, style='Panel.TFrame', padding=padding)
+            inside.pack(fill='both', expand=True)
         heading = ttk.Frame(inside, style='Panel.TFrame')
         if title or subtitle:
             heading.pack(fill='x')
@@ -2717,8 +2825,8 @@ def _build_ui(self):
         if subtitle:
             ttk.Label(heading, text=subtitle, style='PanelMuted.TLabel', wraplength=900, justify='left').pack(anchor='w', pady=(4, 0))
         if title:
-            # 28x2 gold rule marks the heading; packed after the heading and before the body.
-            tk.Frame(inside, height=2, width=28, background=colors['accent'], bd=0).pack(anchor='w', pady=(8, 0))
+            # HeroUI Card.Header: full-width 1px zinc-200 hairline; 1px + pady 9 keeps the old 2px + 8 rhythm.
+            tk.Frame(inside, height=1, background=colors['border'], bd=0).pack(fill='x', pady=(9, 0))
         body = ttk.Frame(inside, style='Panel.TFrame')
         body.pack(fill='both', expand=True, pady=(10, 0) if (title or subtitle) else 0)
         return box, body
@@ -3306,7 +3414,7 @@ def _build_ui(self):
     self.warehouse_order_combo.bind('<<ComboboxSelected>>', lambda _event: render_warehouse())
     self.warehouse_refresh_button = ttk.Button(warehouse_filters, text='刷新仓库', style='Utility.TButton', command=lambda: refresh_warehouse(True))
     self.warehouse_refresh_button.grid(row=0, column=5, padx=(0, 5))
-    self.warehouse_price_button = ttk.Button(warehouse_filters, text='查询报价', style='Accent.TButton', command=request_warehouse_prices)
+    self.warehouse_price_button = ttk.Button(warehouse_filters, text='查询报价', style='Utility.TButton', command=request_warehouse_prices)
     self.warehouse_price_button.grid(row=0, column=6)
     self.warehouse_status_var = tk.StringVar(value='连接游戏后读取仓库物品')
     ttk.Label(inventory_body, textvariable=self.warehouse_status_var, style='PanelMuted.TLabel').grid(row=1, column=0, sticky='ew', pady=(0, 6))
@@ -3350,7 +3458,8 @@ def _build_ui(self):
         ttk.Label(body, textvariable=value, style='CardValue.TLabel').pack(anchor='w', pady=(5, 1))
     stats_style = ttk.Style(self)
     self._stats_tab_images = []
-    for background, underline in (('#FFFFFF', '#FFFFFF'), ('#FFFFFF', colors['accent'])):
+    for background, underline in ((colors['background'], colors['background']),
+                                  (colors['background'], colors['primary'])):
         image = tk.PhotoImage(master=self, width=128, height=4)
         image.put(background, to=(0, 0, 128, 4))
         image.put(underline, to=(0, 2, 128, 4))
@@ -3365,11 +3474,11 @@ def _build_ui(self):
     stats_style.configure('Stats.TNotebook', tabmargins=(0, 0, 0, 0), borderwidth=0,
         background=colors['background'], bordercolor=colors['background'],
         lightcolor=colors['background'], darkcolor=colors['background'])
-    tab_options = {'font': ('Microsoft YaHei UI', 10), 'padding': (16, 10)}
+    tab_options = {'font': ('Microsoft YaHei UI', 10), 'padding': (16, 10), 'focuscolor': colors['primary']}
     self._ui_base_styles['Stats.TNotebook.Tab'] = dict(tab_options)
     stats_style.configure('Stats.TNotebook.Tab', **tab_options, foreground=colors['muted'])
     stats_style.map('Stats.TNotebook.Tab', expand=[('selected', (0, 0, 0, 0))],
-        foreground=[('selected', colors['accent_text'])])
+        foreground=[('selected', colors['primary_text']), ('active', colors['text'])])
     self.stats_notebook = ttk.Notebook(stats_page, style='Stats.TNotebook')
     self.stats_notebook.grid(row=3, column=0, sticky='nsew', pady=(0, 16))
     self.stats_tabs = {}
@@ -3410,7 +3519,7 @@ def _build_ui(self):
     drop_xscroll = ttk.Scrollbar(drop_records_body, orient='horizontal', command=self.drop_records_tree.xview)
     drop_xscroll.grid(row=2, column=0, sticky='ew')
     self.drop_records_tree.configure(yscrollcommand=drop_scroll.set, xscrollcommand=drop_xscroll.set)
-    self.drop_records_tree.tag_configure('drop_grade_common', foreground=GRADE_COLORS.get('普通', '#7D7D7D'))
+    self.drop_records_tree.tag_configure('drop_grade_common', foreground=GRADE_COLORS.get('普通', colors['muted']))
     configure_grade_tags(self.drop_records_tree)
     rare_box, rare_body = card(self.stats_tabs['rare'], '珍品掉落记录',
         '超凡、天界、神圣、宇宙掉落时额外保存；显示数量、地图、最近时间和本地参考报价缓存。')
@@ -3439,7 +3548,7 @@ def _build_ui(self):
     rare_xscroll.grid(row=2, column=0, sticky='ew')
     self.rare_drop_tree.configure(yscrollcommand=rare_scroll.set, xscrollcommand=rare_xscroll.set)
     configure_grade_tags(self.rare_drop_tree)
-    for grade, color in dict(GRADE_COLORS, 传说=GRADE_COLORS.get('传奇', '#B87230')).items():
+    for grade, color in dict(GRADE_COLORS, 传说=GRADE_COLORS.get('传奇', colors['danger'])).items():
         self.rare_drop_tree.tag_configure(f'drop_grade_{grade}', foreground=color)
     refresh_box_counts()
     self._dashboard_sections.extend((stat_grid, self.stats_notebook, grade_summary_box, drop_records_box, rare_box))
