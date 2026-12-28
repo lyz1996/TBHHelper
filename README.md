@@ -20,6 +20,8 @@
 
 **[下载 1.4.3 兼容版助手 EXE](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/download/v1.4.3-compat/TBHHelper-1.4.3-compat-win-x64.exe)** · [Release 说明](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/tag/v1.4.3-compat) · [原项目](https://github.com/buguniaoOVO/TBHHelper) · [使用说明](docs/QUICKSTART.md)
 
+> **代码双份发布**：[GitHub `lyz1996/TBHHelper-1.4.3-compat`](https://github.com/lyz1996/TBHHelper-1.4.3-compat) · [Gitee `Lyz515524127/tbhhelper`](https://gitee.com/Lyz515524127/tbhhelper)（[Gitee 发行版](https://gitee.com/Lyz515524127/tbhhelper/releases)）。两处内容保持同步，EXE 附件分别在各平台的发行版页面提供。
+
 ---
 
 # 原项目说明（v1.3.85，保留原文）
