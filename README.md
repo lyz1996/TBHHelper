@@ -1,7 +1,7 @@
 # TBH助手 · 1.4.3 兼容版（二次开发）
 
 > **二次开发声明**
-> 本仓库由 [lyz1996](https://github.com/lyz1996) 基于 [buguniaoOVO/TBHHelper](https://github.com/buguniaoOVO/TBHHelper) 的 **v1.3.85 源码快照**二次开发，**非官方发布**，与原维护者「阿丸AWan」及 TaskBarHero 游戏开发者无关联。原项目 `LICENSE`（MIT，Copyright (c) 2026 Awan）与 `NOTICE.md` 完整保留；本次新增的 1.4.3 适配代码沿用 MIT，既有代码、游戏道具图像与第三方组件的权利仍归各自权利人。
+> 本仓库由 [Lyz515524127](https://gitee.com/Lyz515524127) 基于 [buguniaoOVO/TBHHelper](https://github.com/buguniaoOVO/TBHHelper) 的 **v1.3.85 源码快照**二次开发，**非官方发布**，与原维护者「阿丸AWan」及 TaskBarHero 游戏开发者无关联。原项目 `LICENSE`（MIT，Copyright (c) 2026 Awan）与 `NOTICE.md` 完整保留；本次新增的 1.4.3 适配代码沿用 MIT，既有代码、游戏道具图像与第三方组件的权利仍归各自权利人。
 > 本分支的唯一目标：修复游戏更新至 **Ver 1.4.3** 后原助手出现的「当前游戏版本未校验」失效问题，优先保证 **自动开箱 → 腐蚀 → 统计** 三项能力。
 
 ## 本次更新点（相对上游 v1.3.85）
