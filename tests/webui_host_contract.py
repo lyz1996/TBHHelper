@@ -530,6 +530,49 @@ class HostContractTests(unittest.TestCase):
         self.assertIn("refresh_stats", self.app.calls)
         self.assertTrue(self.app.log_lines)
 
+    def test_synthesis_grade_options_sync_with_auto_corrosion(self):
+        names = ["普通", "罕见", "稀有", "传奇", "不朽", "至宝", "超凡", "天界", "神圣"]
+
+        def fake_synth_options(corr_enabled, corr_max):
+            minimum = (int(corr_max) + 1) if corr_enabled else 0
+            out = []
+            for v, name in enumerate(names):
+                if v < minimum:
+                    continue
+                if minimum == 0:
+                    out.append((name + "及以下", v))
+                elif v == minimum:
+                    out.append((name, v))
+                else:
+                    out.append((f"{names[minimum]}～{name}", v))
+            return out
+
+        def fake_synth_value(label, default=8):
+            upper = str(label).split("～")[-1].removesuffix("及以下")
+            return names.index(upper) if upper in names else default
+
+        self.host.controller["CORROSION_GRADE_LABEL_TO_VALUE"] = {
+            f"{name}及以下": idx for idx, name in enumerate(names)
+        }
+        self.host.controller["synthesis_grade_options"] = fake_synth_options
+        self.host.controller["synthesis_grade_value"] = fake_synth_value
+        self.app.corrosion_grade_var = Var("普通及以下")
+        self.app.auto_corrosion_var.set(True)
+        opts_on = self.host._synthesis_grade_options()
+        self.assertEqual(opts_on[0], "罕见")
+        self.assertIn("罕见～不朽", opts_on)
+        self.assertIn("罕见～神圣", opts_on)
+        # Selecting either range label or base label persists cleanly
+        self.host._handle_action("synthesis.category.set", {"category": "equipment", "maxGrade": "罕见～不朽"})
+        self.assertEqual(self.app.equipment_grade_var.get(), "罕见～不朽")
+        self.host._handle_action("synthesis.category.set", {"category": "accessory", "maxGrade": "传奇及以下"})
+        self.assertEqual(self.app.accessory_grade_var.get(), "罕见～传奇")
+        # Turning corrosion off switches options back to "...及以下"
+        self.app.auto_corrosion_var.set(False)
+        opts_off = self.host._synthesis_grade_options()
+        self.assertEqual(opts_off[0], "普通及以下")
+        self.assertIn("不朽及以下", opts_off)
+
     def test_unknown_actions_and_settings_rejected(self):
         with self.assertRaises(ValueError):
             self.host._handle_action("config.set", {"key": "notARealSetting", "value": True})

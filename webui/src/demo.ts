@@ -67,7 +67,7 @@ const challengeTargets = Object.fromEntries(
 
 export const demoState: AppState = {
   apiVersion: 1,
-  version: "1.4.3.12",
+  version: "1.4.3.13",
   timestamp: Date.now() / 1000,
   uiPage: "overview",
   connected: true,
@@ -80,7 +80,7 @@ export const demoState: AppState = {
   autoState: "自动化已运行",
   corrosionSummary: "已启用",
   footerStatus: "就绪 · 已连接 2 个账号",
-  updateStatus: "已是最新版本 v1.4.3.12",
+  updateStatus: "已是最新版本 v1.4.3.13",
   accountCountLabel: "已连接 2 个账号",
   accountEmptyMessage: "还没有连接游戏。",
   accounts: [

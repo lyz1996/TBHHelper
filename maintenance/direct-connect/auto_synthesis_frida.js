@@ -1,6 +1,6 @@
 'use strict';
 
-var SCRIPT_BUILD_TAG = '20261229-build143-compat10';
+var SCRIPT_BUILD_TAG = '20261229-build143-compat11';
 // Frida reports the loaded PE image size for the 1.4.3 GameAssembly.dll.
 var GAME_ASSEMBLY_VERIFIED_SIZE = 120963072;
 var g_gameBuildMetadataVerified = false;
@@ -791,7 +791,8 @@ var AUTO_DEPOSIT_BRIDGE = {
     removeFromInventory: { rva: 0x8fe370, className: 'tx', methodName: 'iuz', argCount: 1 }
 };
 var AUTO_DEPOSIT_BRIDGE_CURRENT = {
-    moveRequest: { rva: 0x9181e0, className: 'sj', methodName: 'iti', argCount: 2 }
+    moveRequest: { rva: 0x8a9ce0, className: 'tc', methodName: 'kcy', argCount: 2 },
+    validateMove: { rva: 0x8a9fc0, className: 'tc', methodName: 'kcz', argCount: 1 }
 };
 var AUTO_TRADE_SHIP_BRIDGE = {
     moveDirect: { rva: 0x8867f0, className: 'ra', methodName: 'hyf', argCount: 4 },
@@ -1098,6 +1099,82 @@ var ACT_BOSS_BOX_PREFIX = '93';
 var STASH_PAGE_SIZE = 49;
 var STASH_PAGE_COUNT = 7;
 var STASH_SLOT_COUNT = STASH_PAGE_SIZE * STASH_PAGE_COUNT;
+
+function effectiveStashCapacity(counts) {
+    counts = counts || g_lastSourceCounts || {};
+    if (counts.stashCapacityKnown && Number(counts.stashCapacity) > 0) {
+        return Math.max(1, Math.min(STASH_SLOT_COUNT, Number(counts.stashCapacity) | 0));
+    }
+    return STASH_SLOT_COUNT;
+}
+
+function effectiveStashPageCount(counts) {
+    counts = counts || g_lastSourceCounts || {};
+    if (counts.stashCapacityKnown && Number(counts.stashUnlockedPages) > 0) {
+        return Math.max(1, Math.min(STASH_PAGE_COUNT, Number(counts.stashUnlockedPages) | 0));
+    }
+    return Math.max(1, Math.ceil(effectiveStashCapacity(counts) / STASH_PAGE_SIZE));
+}
+
+var g_materialStashHelper143 = undefined;
+function resolveMaterialStashHelper143() {
+    if (g_materialStashHelper143 !== undefined) return g_materialStashHelper143;
+    try {
+        var xy = findNestedManagedClass('zt', 'xy');
+        if (isBadPtr(xy)) { g_materialStashHelper143 = null; return null; }
+        var mbw = resolveMethodByNameAndArgCount(xy, 'mbw', 0, 'System.Boolean', []);
+        var mcb = resolveMethodByNameAndArgCount(xy, 'mcb', 1, null, ['System.Int32']);
+        var st = findNestedManagedClass('zt', 'Stash');
+        var nhz = !isBadPtr(st) ? resolveMethodByNameAndArgCount(st, 'nhz', 0, 'System.Int32', []) : null;
+        g_materialStashHelper143 = {
+            mbw: mbw ? { mi: mbw.mi, fn: new NativeFunction(mbw.ptr, 'bool', ['pointer']) } : null,
+            mcb: mcb ? { mi: mcb.mi, fn: new NativeFunction(mcb.ptr, 'pointer', ['int32', 'pointer']) } : null,
+            nhz: nhz ? { mi: nhz.mi, fn: new NativeFunction(nhz.ptr, 'int32', ['pointer']) } : null
+        };
+        return g_materialStashHelper143;
+    } catch (e) {
+        g_materialStashHelper143 = null;
+        return null;
+    }
+}
+
+function isMaterialStashUnlocked143() {
+    try {
+        var helper = resolveMaterialStashHelper143();
+        if (helper && helper.mbw) return !!helper.mbw.fn(helper.mbw.mi);
+    } catch (e) {}
+    return false;
+}
+
+function hasMaterialStashSlot143(itemKey) {
+    itemKey = parseInt(itemKey, 10) || 0;
+    if (!(itemKey > 0)) return false;
+    try {
+        var helper = resolveMaterialStashHelper143();
+        if (helper && helper.mcb) {
+            var slot = helper.mcb.fn(itemKey, helper.mcb.mi);
+            return !isBadPtr(slot);
+        }
+    } catch (e) {}
+    return false;
+}
+
+function validateMoveRequest143(bridge, manager, request) {
+    if (!bridge || !bridge.validateMove || isBadPtr(manager) || isBadPtr(request)) {
+        return { isValid: true, reason: '' };
+    }
+    try {
+        var sret = Memory.alloc(32);
+        sret.writeByteArray(new Uint8Array(32));
+        bridge.validateMove.fn(sret, manager, request, bridge.validateMove.mi);
+        var isValid = sret.readU8() !== 0;
+        var reasonPtr = sret.add(8).readPointer();
+        var reason = isBadPtr(reasonPtr) ? '' : il2cppString(reasonPtr);
+        return { isValid: isValid, reason: reason };
+    } catch (e) {
+        return { isValid: false, reason: chineseError(e) };
+    }
+}
 
 function stashTargetFromFlatIndex(flatIndex) {
     flatIndex = parseInt(flatIndex, 10);
@@ -1471,15 +1548,34 @@ function resolveAutoDepositBridge() {
     if (g_autoDepositBridgeResolved) return g_autoDepositBridgeResolved;
     if (synthesisBridgeProfile() === SYNTHESIS_BRIDGE_CURRENT) {
         var moveRequest = resolveCubeBridgeMethod(AUTO_DEPOSIT_BRIDGE_CURRENT.moveRequest);
-        verifyManagedMethodShape('sj.iti', moveRequest, 'System.Void',
+        verifyManagedMethodShape('tc.kcy', moveRequest, 'System.Void',
             ['TaskbarHero.MoveRequest', 'System.Action<TaskbarHero.MoveResult>']);
-        // The game stores stash slots in PlayerSaveData; derive the first free
-        // flat index from the verified inventory snapshot rather than calling
-        // the old Stash helper, whose signature changed in the current build.
+        var validateMove = null;
+        try {
+            validateMove = resolveCubeBridgeMethod(AUTO_DEPOSIT_BRIDGE_CURRENT.validateMove);
+            verifyManagedMethodShape('tc.kcz', validateMove, 'TaskbarHero.ValidationResult',
+                ['TaskbarHero.MoveRequest']);
+            // Windows x64 IL2CPP ABI: RCX=sret (16-byte struct), RDX=this, R8=MoveRequest*, R9=MethodInfo*
+            validateMove.fn = new NativeFunction(validateMove.ptr, 'pointer',
+                ['pointer', 'pointer', 'pointer', 'pointer']);
+        } catch (valErr) {
+            validateMove = null;
+        }
+        // Derive the first free UNLOCKED flat index from the verified inventory
+        // snapshot (respecting StashSaveData.IsUnLock for users without extra
+        // stash page DLCs), with game helper zt.Stash.nhz() cross-check.
         var currentEmpty = {derived:true, ptr:ptr(0), mi:ptr(0), fn:function () {
             var counts = g_lastSourceCounts || {};
             var index = Number(counts.firstEmptyStashIndex);
-            return Number.isInteger(index) ? index : -1;
+            if (Number.isInteger(index) && index >= 0 && index < STASH_SLOT_COUNT) return index;
+            try {
+                var helper = resolveMaterialStashHelper143();
+                if (helper && helper.nhz) {
+                    var gameIdx = helper.nhz.fn(helper.nhz.mi) | 0;
+                    if (gameIdx >= 0 && gameIdx < STASH_SLOT_COUNT) return gameIdx;
+                }
+            } catch (e) {}
+            return -1;
         }};
         var currentPage = {derived:true, ptr:ptr(0), mi:ptr(0), fn:function (index) {
             index = Number(index);
@@ -1491,11 +1587,13 @@ function resolveAutoDepositBridge() {
             ['pointer', 'pointer', 'pointer', 'pointer']);
         g_autoDepositBridgeResolved = {
             current: true,
+            managerClassName: 'tc',
             firstEmptyIndex: currentEmpty,
             pageFromIndex: currentPage,
-            moveRequest: moveRequest
+            moveRequest: moveRequest,
+            validateMove: validateMove
         };
-        depositLog('自动存仓移动请求已通过当前游戏构建校验。');
+        depositLog('自动存仓移动请求（1.4.3 tc.kcy，支持材料仓库与扩展仓库页 DLC 自动识别）已通过校验。');
         return g_autoDepositBridgeResolved;
     }
     var firstEmptyIndex = resolveCubeBridgeMethod(AUTO_DEPOSIT_BRIDGE.firstEmptyIndex);
@@ -1993,18 +2091,36 @@ function createNativeMoveRequest(source, targetSlotType, targetIndex, moveType) 
 
 function resolveMoveResultCallback() {
     var expectedType = 'System.Action<TaskbarHero.MoveResult>';
-    var image=imageByName('Assembly-CSharp.dll'),closureClass=ptr(0);
-    var count=api('il2cpp_image_get_class_count','int',['pointer'])(image);
-    var getClass=api('il2cpp_image_get_class','pointer',['pointer','int']);
-    for(var ci=0;ci<count;ci++) {
-        var candidate=getClass(image,ci);
-        if(!isBadPtr(candidate) && cstr(il2cpp.classGetName(candidate))==='<>c' &&
-                cstr(il2cpp.typeGetName(il2cpp.classGetType(candidate)))==='sj.<>c') {closureClass=candidate;break;}
+    var image = imageByName('Assembly-CSharp.dll'), closureClass = ptr(0);
+    var count = api('il2cpp_image_get_class_count', 'int', ['pointer'])(image);
+    var getClass = api('il2cpp_image_get_class', 'pointer', ['pointer', 'int']);
+    var preferredTypes = ['tc.<>c', 'sj.<>c'];
+    for (var pi = 0; pi < preferredTypes.length && isBadPtr(closureClass); pi++) {
+        var wantedType = preferredTypes[pi];
+        for (var ci = 0; ci < count; ci++) {
+            var candidate = getClass(image, ci);
+            if (!isBadPtr(candidate) && cstr(il2cpp.classGetName(candidate)) === '<>c' &&
+                    cstr(il2cpp.typeGetName(il2cpp.classGetType(candidate))) === wantedType) {
+                closureClass = candidate;
+                break;
+            }
+        }
     }
-    if(isBadPtr(closureClass)) throw new Error('sj 原生移动回调类型未找到');
-    var fields=runtimeClassFields(closureClass),field=fields.fieldInfos['<>9__19_0'];
-    if(!field || cstr(il2cpp.typeGetName(il2cpp.fieldGetType(field)))!==expectedType)
-        throw new Error('sj 移动结果委托字段签名不匹配');
+    if (isBadPtr(closureClass)) throw new Error('原生移动回调类型（tc.<>c / sj.<>c）未找到');
+    var fields = runtimeClassFields(closureClass);
+    var field = fields.fieldInfos['<>9__21_0'] || fields.fieldInfos['<>9__19_0'] || null;
+    if (!field || cstr(il2cpp.typeGetName(il2cpp.fieldGetType(field))) !== expectedType) {
+        field = null;
+        var fieldNames = Object.keys(fields.fieldInfos);
+        for (var fi = 0; fi < fieldNames.length; fi++) {
+            var candidateField = fields.fieldInfos[fieldNames[fi]];
+            if (cstr(il2cpp.typeGetName(il2cpp.fieldGetType(candidateField))) === expectedType) {
+                field = candidateField;
+                break;
+            }
+        }
+    }
+    if (!field) throw new Error('移动结果委托字段签名不匹配');
     var delegateClass=api('il2cpp_class_from_type','pointer',['pointer'])(il2cpp.fieldGetType(field));
     function validCallback(callback) {
         try {
@@ -5683,6 +5799,7 @@ function pushScanError(stage, error, detail) {
 function readPlacedUidsBackpackStash(player, playerFields) {
     var sources = {};
     var stashOccupied = {};
+    var stashUnlocked = {};
     var counts = {
         backpack: 0,
         backpackOccupiedUnlocked: 0,
@@ -5691,12 +5808,16 @@ function readPlacedUidsBackpackStash(player, playerFields) {
         backpackFull: false,
         backpackCapacityKnown: false,
         stash: 0,
+        stashCapacity: 0,
+        stashCapacityKnown: false,
+        stashUnlockedPages: 0,
+        stashUnlockedByPage: [0, 0, 0, 0, 0, 0, 0],
         materialStash: 0,
+        materialStashUnlocked: isMaterialStashUnlocked143(),
         stashIndexMin: null,
         stashIndexMax: null,
         stashByPage: [0, 0, 0, 0, 0, 0, 0],
-        stashFreeByPage: [STASH_PAGE_SIZE, STASH_PAGE_SIZE, STASH_PAGE_SIZE, STASH_PAGE_SIZE,
-            STASH_PAGE_SIZE, STASH_PAGE_SIZE, STASH_PAGE_SIZE],
+        stashFreeByPage: [0, 0, 0, 0, 0, 0, 0],
         firstEmptyStashIndex: -1,
         firstEmptyStashPage: 0,
         fields: {}
@@ -5724,8 +5845,8 @@ function readPlacedUidsBackpackStash(player, playerFields) {
             }
             counts.fields[fieldName].uidField = uidField;
             var indexNames = ['Index', 'index', 'SlotIndex', 'slotIndex', 'Position', 'position', 'Slot', 'slot', 'ItemKey'];
-            var unlockField = fieldName === 'inventorySaveDatas'
-                ? firstFieldOffset(info.fields, ['IsUnlock', 'isUnlock', 'Unlocked', 'unlocked'])
+            var unlockField = (fieldName === 'inventorySaveDatas' || fieldName === 'stashSaveDatas')
+                ? firstFieldOffset(info.fields, ['IsUnlock', 'IsUnLock', 'isUnlock', 'isUnLock', 'Unlocked', 'unlocked'])
                 : null;
             var runeUnlockField = fieldName === 'inventorySaveDatas'
                 ? firstFieldOffset(info.fields, ['IsUnlockedByRune', 'isUnlockedByRune'])
@@ -5734,20 +5855,33 @@ function readPlacedUidsBackpackStash(player, playerFields) {
                 counts.backpackCapacityKnown = unlockField != null || runeUnlockField != null;
                 counts.fields[fieldName].unlockField = unlockField;
                 counts.fields[fieldName].runeUnlockField = runeUnlockField;
+            } else if (fieldName === 'stashSaveDatas') {
+                counts.stashCapacityKnown = unlockField != null;
+                counts.fields[fieldName].unlockField = unlockField;
             }
             for (var i = 0; i < rows.length; i++) {
                 var row = rows[i];
                 if (!row || row.isNull()) continue;
                 try {
+                    var slotIndexForMeta = readS32Field(row, info.fields, indexNames, i);
                     var slotUnlocked = false;
                     if (fieldName === 'inventorySaveDatas' && counts.backpackCapacityKnown) {
                         slotUnlocked = (unlockField != null && row.add(unlockField).readU8() !== 0) ||
                             (runeUnlockField != null && row.add(runeUnlockField).readU8() !== 0);
                         if (slotUnlocked) counts.backpackCapacity++;
+                    } else if (fieldName === 'stashSaveDatas') {
+                        var isStashSlotUnlocked = !counts.stashCapacityKnown ||
+                            (unlockField != null && row.add(unlockField).readU8() !== 0);
+                        if (isStashSlotUnlocked && slotIndexForMeta >= 0 && slotIndexForMeta < STASH_SLOT_COUNT &&
+                                !stashUnlocked[String(slotIndexForMeta)]) {
+                            stashUnlocked[String(slotIndexForMeta)] = true;
+                            counts.stashCapacity++;
+                            counts.stashUnlockedByPage[Math.floor(slotIndexForMeta / STASH_PAGE_SIZE)]++;
+                        }
                     }
                     var uid = readU64Text(row.add(uidField));
                     if (!uid || uid === '0') continue;
-                    var index = readS32Field(row, info.fields, indexNames, i);
+                    var index = slotIndexForMeta;
                     if (fieldName === 'inventorySaveDatas') {
                         counts.backpack++;
                         if (slotUnlocked) counts.backpackOccupiedUnlocked++;
@@ -5785,10 +5919,15 @@ function readPlacedUidsBackpackStash(player, playerFields) {
     );
     counts.backpackFree = capacityState.free;
     counts.backpackFull = capacityState.full;
+    var unlockedPageTotal = 0;
     for (var page = 0; page < STASH_PAGE_COUNT; page++) {
-        counts.stashFreeByPage[page] = Math.max(0, STASH_PAGE_SIZE - counts.stashByPage[page]);
+        var pageCap = counts.stashCapacityKnown ? counts.stashUnlockedByPage[page] : STASH_PAGE_SIZE;
+        if (pageCap > 0) unlockedPageTotal++;
+        counts.stashFreeByPage[page] = Math.max(0, pageCap - counts.stashByPage[page]);
     }
+    counts.stashUnlockedPages = unlockedPageTotal;
     for (var stashIndex = 0; stashIndex < STASH_SLOT_COUNT; stashIndex++) {
+        if (counts.stashCapacityKnown && !stashUnlocked[String(stashIndex)]) continue;
         if (stashOccupied[String(stashIndex)]) continue;
         counts.firstEmptyStashIndex = stashIndex;
         counts.firstEmptyStashPage = Math.floor(stashIndex / STASH_PAGE_SIZE) + 1;
@@ -5796,6 +5935,7 @@ function readPlacedUidsBackpackStash(player, playerFields) {
     }
     counts.observedAt = Date.now();
     g_lastStashOccupiedSet = stashOccupied;
+    g_lastStashUnlockedSet = stashUnlocked;
     g_lastSourceCounts = counts;
     return sources;
 }
@@ -7284,14 +7424,15 @@ function fridaInventoryRowsSnapshot() {
     return JSON.stringify({
         status: 'SUCCESS',
         used: Math.max(0, Number(sourceCounts.stash) || 0),
-        capacity: STASH_SLOT_COUNT,
-        pages: STASH_PAGE_COUNT,
+        capacity: effectiveStashCapacity(sourceCounts),
+        pages: effectiveStashPageCount(sourceCounts),
         page_size: STASH_PAGE_SIZE,
         missing: 0,
         read_at: Date.now(),
         account_key: tradeShipAccountKey(),
         items: rows,
         material_stash_count: Math.max(0, Number(sourceCounts.materialStash) || 0),
+        material_stash_unlocked: sourceCounts.materialStashUnlocked === true,
         scan_errors: g_lastScanErrors || []
     });
 }
@@ -10339,39 +10480,102 @@ function processAutoDepositQueueItem(item) {
     item.failureStage = '解析游戏存仓接口';
     var bridge = resolveAutoDepositBridge();
     item.failureStage = '查找目标仓库';
-    var target = orderedStashTarget(bridge);
-    if (!target) {
-        g_depositQueued = false;
-        g_depositBatchActive = false;
-        g_lastDepositAt = Date.now();
-        g_lastDepositResult = '7 个仓库均已满，等待出现空位';
-        if (Date.now() - g_lastDepositFullLogAt >= 60000) {
-            g_lastDepositFullLogAt = Date.now();
-            depositLog('自动存仓暂停：7 个仓库均已满。');
-        }
-        return;
-    }
-    var flatIndex = target.flatIndex;
-    var pageIndex = target.pageIndex;
-    item.failureContext.sourceIndex = source.index;
-    item.failureContext.targetPage = pageIndex + 1;
-    item.failureContext.targetSlot = (flatIndex % STASH_PAGE_SIZE) + 1;
-    item.failureStage = '请求游戏移动物品';
     var added = false, removed = false, requestError = null;
+    var targetLocation = '仓库';
+    var flatIndex = -1, pageIndex = -1;
     if (bridge.current) {
-        var managerInfo = classInfo('', 'sj');
+        var mgrName = bridge.managerClassName || 'tc';
+        var managerInfo = classInfo('', mgrName);
         var manager = managerInfo.klass && !managerInfo.klass.isNull()
-            ? findStaticSingleton(managerInfo.klass, 'sj') : ptr(0);
+            ? findStaticSingleton(managerInfo.klass, mgrName) : ptr(0);
         if (isBadPtr(manager)) throw new Error('物品移动管理器尚未初始化');
-        var request = createNativeMoveRequest(source, 2, flatIndex, 1); // ESlotType.STASH / EMoveType.DIRECT
+        scanInventory();
+        var moveReq = null;
+        // 1. Prefer Material Stash ONLY when the user owns the Material Stash DLC
+        //    (zt.xy.mbw() === true), the item belongs to a material stash slot
+        //    (zt.xy.mcb(itemKey) != null), AND the game's validator tc.kcz approves.
+        if (isMaterialStashUnlocked143() && hasMaterialStashSlot143(row.itemKey)) {
+            var matCandidateReq = createNativeMoveRequest(source, 6, Number(row.itemKey), 1); // ESlotType.MATERIALSTASH / TargetIndex = ItemKey
+            var matCheck = validateMoveRequest143(bridge, manager, matCandidateReq);
+            if (matCheck.isValid) {
+                moveReq = matCandidateReq;
+                targetLocation = '材料仓库';
+                flatIndex = Number(row.itemKey);
+                pageIndex = -1;
+            }
+        }
+        // 2. Fallback to the first empty UNLOCKED regular stash slot (respecting
+        //    StashSaveData.IsUnLock for users without extra stash page DLCs).
+        if (!moveReq) {
+            var target = orderedStashTarget(bridge);
+            if (target) {
+                var stashCandidateReq = createNativeMoveRequest(source, 2, target.flatIndex, 1); // ESlotType.STASH / EMoveType.DIRECT
+                var stashCheck = validateMoveRequest143(bridge, manager, stashCandidateReq);
+                if (stashCheck.isValid) {
+                    moveReq = stashCandidateReq;
+                    flatIndex = target.flatIndex;
+                    pageIndex = target.pageIndex;
+                } else {
+                    // Scan remaining unlocked empty slots in case the first slot is blocked/restricted
+                    var counts = g_lastSourceCounts || {};
+                    for (var altIdx = target.flatIndex + 1; altIdx < STASH_SLOT_COUNT; altIdx++) {
+                        if (counts.stashCapacityKnown && !(g_lastStashUnlockedSet && g_lastStashUnlockedSet[String(altIdx)])) continue;
+                        if (g_lastStashOccupiedSet && g_lastStashOccupiedSet[String(altIdx)]) continue;
+                        var altReq = createNativeMoveRequest(source, 2, altIdx, 1);
+                        if (validateMoveRequest143(bridge, manager, altReq).isValid) {
+                            moveReq = altReq;
+                            flatIndex = altIdx;
+                            pageIndex = Math.floor(altIdx / STASH_PAGE_SIZE);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (!moveReq) {
+            var unlockedPages = effectiveStashPageCount(g_lastSourceCounts);
+            g_depositQueued = false;
+            g_depositBatchActive = false;
+            g_lastDepositAt = Date.now();
+            g_lastDepositResult = '已解锁仓库（共 ' + unlockedPages + ' 页）均已满，等待出现空位';
+            if (Date.now() - g_lastDepositFullLogAt >= 60000) {
+                g_lastDepositFullLogAt = Date.now();
+                depositLog('自动存仓暂停：已解锁仓库（共 ' + unlockedPages + ' 页）均已满。');
+            }
+            return;
+        }
+        item.failureContext.sourceIndex = source.index;
+        item.failureContext.targetLocation = targetLocation;
+        item.failureContext.targetPage = targetLocation === '材料仓库' ? 0 : (pageIndex + 1);
+        item.failureContext.targetSlot = targetLocation === '材料仓库' ? flatIndex : ((flatIndex % STASH_PAGE_SIZE) + 1);
+        item.failureStage = '请求游戏移动物品';
         try {
-            bridge.moveRequest.fn(manager, request, resolveMoveResultCallback(), bridge.moveRequest.mi);
+            bridge.moveRequest.fn(manager, moveReq, resolveMoveResultCallback(), bridge.moveRequest.mi);
         } catch (moveError) {
             requestError = moveError;
             item.failureStage = '游戏移动请求返回异常';
             item.failureContext.requestError = chineseError(moveError);
         }
     } else {
+        var legacyTarget = orderedStashTarget(bridge);
+        if (!legacyTarget) {
+            var legacyPages = effectiveStashPageCount(g_lastSourceCounts);
+            g_depositQueued = false;
+            g_depositBatchActive = false;
+            g_lastDepositAt = Date.now();
+            g_lastDepositResult = '已解锁仓库（共 ' + legacyPages + ' 页）均已满，等待出现空位';
+            if (Date.now() - g_lastDepositFullLogAt >= 60000) {
+                g_lastDepositFullLogAt = Date.now();
+                depositLog('自动存仓暂停：已解锁仓库（共 ' + legacyPages + ' 页）均已满。');
+            }
+            return;
+        }
+        flatIndex = legacyTarget.flatIndex;
+        pageIndex = legacyTarget.pageIndex;
+        item.failureContext.sourceIndex = source.index;
+        item.failureContext.targetPage = pageIndex + 1;
+        item.failureContext.targetSlot = (flatIndex % STASH_PAGE_SIZE) + 1;
+        item.failureStage = '请求游戏移动物品';
         var nativeUid = uint64(String(row.uid));
         added = bridge.addToPage.fn(pageIndex, nativeUid, bridge.addToPage.mi);
         if (!added) {
@@ -10382,9 +10586,10 @@ function processAutoDepositQueueItem(item) {
         removed = bridge.removeFromInventory.fn(nativeUid, bridge.removeFromInventory.mi);
     }
     g_depositPending={row:row,source:source,flatIndex:flatIndex,pageIndex:pageIndex,
+        targetLocation:targetLocation,
         at:Date.now(),deadlineAt:Date.now()+10000,
         beforeBackpack:placementQuantity(beforeSources,'背包'),
-        beforeStash:placementQuantity(beforeSources,'仓库'),
+        beforeStash:placementQuantity(beforeSources,targetLocation),
         requestError:requestError?chineseError(requestError):''};
     verifyAutoDepositPending();
 }
@@ -10394,25 +10599,27 @@ function placementQuantity(sources, location) {
 }
 
 function depositMovementConfirmed(pending, afterSources) {
+    var targetLoc = pending.targetLocation || '仓库';
     return placementQuantity(afterSources,'背包')<=pending.beforeBackpack-pending.source.quantity &&
-        placementQuantity(afterSources,'仓库')>=pending.beforeStash+pending.source.quantity;
+        placementQuantity(afterSources,targetLoc)>=pending.beforeStash+pending.source.quantity;
 }
 
 function verifyAutoDepositPending() {
     var pending=g_depositPending;
     if(!pending) {g_depositQueued=false;return;}
     var row=pending.row,source=pending.source,flatIndex=pending.flatIndex,pageIndex=pending.pageIndex;
+    var targetLoc = pending.targetLocation || '仓库';
     var afterSources=currentPlacementSources(row.uid);
-    var bagAfter=placementQuantity(afterSources,'背包'),stashAfter=placementQuantity(afterSources,'仓库');
+    var bagAfter=placementQuantity(afterSources,'背包'),stashAfter=placementQuantity(afterSources,targetLoc);
     var confirmed=depositMovementConfirmed(pending,afterSources);
     if(!confirmed) {
         if(Date.now()>=pending.deadlineAt || (pending.requestError && Date.now()-pending.at>=500)) {
             g_depositPending=null;
             throw new Error(pending.requestError||('存仓未确认：背包 '+pending.beforeBackpack+'→'+bagAfter+
-                '，仓库 '+pending.beforeStash+'→'+stashAfter+'；本轮跳过该物品'));
+                '，' + targetLoc + ' '+pending.beforeStash+'→'+stashAfter+'；本轮跳过该物品'));
         }
         g_queue.push({action:'depositVerify',row:row,at:Date.now(),deferUntil:Date.now()+250});
-        g_lastDepositResult='已提交存仓，等待本账号背包/仓库数量确认';
+        g_lastDepositResult='已提交存仓，等待本账号背包/' + targetLoc + '数量确认';
         return;
     }
     g_depositPending=null;
@@ -10421,17 +10628,24 @@ function verifyAutoDepositPending() {
     g_depositConsecutiveFailures = 0;
     g_depositRetryAt = 0;
     g_lastDepositAt = Date.now();
-    g_lastDepositResult = '已存入仓库 ' + (pageIndex + 1) + ' 第 ' + ((flatIndex % STASH_PAGE_SIZE) + 1) + ' 格';
-    depositLog('自动存仓完成：' + autoDepositItemLabel(row) + '，原因=' + autoDepositReason(row) +
-        '，从背包第 ' + (source.index + 1) + ' 格移入仓库 ' + (pageIndex + 1) +
-        ' 第 ' + ((flatIndex % STASH_PAGE_SIZE) + 1) + ' 格。');
+    if (targetLoc === '材料仓库') {
+        g_lastDepositResult = '已存入材料仓库';
+        depositLog('自动存仓完成：' + autoDepositItemLabel(row) + '，原因=' + autoDepositReason(row) +
+            '，从背包第 ' + (source.index + 1) + ' 格移入材料仓库。');
+    } else {
+        g_lastDepositResult = '已存入仓库 ' + (pageIndex + 1) + ' 第 ' + ((flatIndex % STASH_PAGE_SIZE) + 1) + ' 格';
+        depositLog('自动存仓完成：' + autoDepositItemLabel(row) + '，原因=' + autoDepositReason(row) +
+            '，从背包第 ' + (source.index + 1) + ' 格移入仓库 ' + (pageIndex + 1) +
+            ' 第 ' + ((flatIndex % STASH_PAGE_SIZE) + 1) + ' 格。');
+    }
     emit('auto_deposit_completed', {
         uid: row.uid,
         itemKey: row.itemKey,
         reason: autoDepositReason(row),
+        targetLocation: targetLoc,
         backpackIndex: source.index,
-        stashPage: pageIndex + 1,
-        stashSlot: (flatIndex % STASH_PAGE_SIZE) + 1,
+        stashPage: targetLoc === '材料仓库' ? 0 : (pageIndex + 1),
+        stashSlot: targetLoc === '材料仓库' ? flatIndex : ((flatIndex % STASH_PAGE_SIZE) + 1),
         stashFlatIndex: flatIndex,
         depositCount: g_depositCount
     });
@@ -13687,6 +13901,8 @@ var g_recentlyConsumedUids = {};
 var g_lastUnsynthableRows = [];
 var g_lastPlacedRows = [];
 var g_lastStashOccupiedSet = {};
+var g_lastStashUnlockedSet = {};
+var g_synthesisBridgeReady = false;
 var g_depositQueued = false;
 var g_depositPending = null;
 var g_depositRejectedUids = {};
@@ -14795,7 +15011,14 @@ function startLoop(configJson) {
     g_boxOpenDelayMs = Math.max(1800, parseInt(cfg.boxOpenDelayMs, 10) || 1800);
     g_boxOpenInFlightMaxWaitMs = Math.max(12000, g_boxOpenDelayMs + 11000);
     if (g_synthesisEnabled && g_executeMode === 'native') {
-        try { resolveSynthesisBridge(); } catch (e1) { throw new Error('合成入口解析失败：' + e1); }
+        try {
+            resolveSynthesisBridge();
+            g_synthesisBridgeReady = true;
+        } catch (e1) {
+            g_synthesisBridgeReady = false;
+            g_synthesisEnabled = false;
+            log('自动合成已暂停：1.4.3 游戏内置魔方合成入口已重构，当前版本暂跳过助手自动合成（不影响开箱、腐蚀、存仓与门票自动化）。');
+        }
     }
     if (g_autoDepositUnsynthable) {
         try {
@@ -15459,6 +15682,15 @@ function verifyCurrentReadOnly() {
             snapshot: scanBoxSnapshot()
         };
     });
+    var deposit = readOnlyCheck(function () {
+        var bridge = resolveAutoDepositBridge();
+        return {
+            ready: !!bridge,
+            moveRequestRva: bridge && bridge.moveRequest ? '0x' + bridge.moveRequest.ptr.sub(B).toString(16) : null,
+            validateMoveRva: bridge && bridge.validateMove ? '0x' + bridge.validateMove.ptr.sub(B).toString(16) : null,
+            materialStashUnlocked: isMaterialStashUnlocked143()
+        };
+    });
     var rows = scanInventory();
     return JSON.stringify({
         executed: false,
@@ -15467,10 +15699,14 @@ function verifyCurrentReadOnly() {
         scriptBuild: SCRIPT_BUILD_TAG,
         corrosion: corrosion,
         box: stageBox,
+        deposit: deposit,
+        stashCapacity: effectiveStashCapacity(g_lastSourceCounts),
+        stashUnlockedPages: effectiveStashPageCount(g_lastSourceCounts),
+        materialStashUnlocked: isMaterialStashUnlocked143(),
         runtimeItemCount: Number(g_lastRuntimeItemCache.cachedItems) || 0,
         placedCandidateCount: rows.length,
         scanErrors: g_lastScanErrors,
-        unavailable: ['legacyDirectSynthesis', 'autoDeposit', 'autoBoss', 'autoTradeShip']
+        unavailable: ['legacyDirectSynthesis', 'autoTradeShip']
     });
 }
 
@@ -15512,7 +15748,7 @@ var g_corrosionThresholdState = null;
 
 function corrosionThresholdStateFor(pollution, counts, observedAt) {
     counts = counts || {};
-    var warehouseCapacity = STASH_SLOT_COUNT;
+    var warehouseCapacity = effectiveStashCapacity(counts);
     var warehouseUsed = Math.max(0, Number(counts.stash) || 0);
     var warehousePercent = warehouseCapacity > 0 ?
         Math.min(100, warehouseUsed * 100 / warehouseCapacity) : 0;
@@ -16259,8 +16495,9 @@ function corrosionThresholdAllows(rows) {
     if (now < g_corrosionNextCheckAt) return false;
     g_corrosionNextCheckAt = now + g_corrosionMinimumIntervalMs;
     var counts = g_lastSourceCounts || {};
+    var warehouseCapacity = effectiveStashCapacity(counts);
     var warehouseUsed = Math.max(0, Number(counts.stash) || 0);
-    var warehousePercent = warehouseUsed * 100 / STASH_SLOT_COUNT;
+    var warehousePercent = warehouseCapacity > 0 ? (warehouseUsed * 100 / warehouseCapacity) : 0;
     var warehouseNeedsCorrosion = warehousePercent >= g_corrosionWarehouseThresholdPercent;
     var pollution = -1;
     var pollutionError = '';
@@ -16282,13 +16519,13 @@ function corrosionThresholdAllows(rows) {
     if (!pollutionNeedsCorrosion && !warehouseNeedsCorrosion) {
         g_corrosionLastResult = 'PID ' + Process.id + ' 未达到腐蚀条件：污染度 ' +
             (pollution >= 0 ? pollution : '未知') + ' / ' + g_corrosionPollutionThreshold +
-            '；本账号仓库 ' + warehouseUsed + '/' + STASH_SLOT_COUNT + ' 格（' +
+            '；本账号仓库 ' + warehouseUsed + '/' + warehouseCapacity + ' 格（' +
             warehousePercent.toFixed(1) + '% / ' + g_corrosionWarehouseThresholdPercent + '%）';
         return false;
     }
     g_corrosionLastResult = 'PID ' + Process.id + ' 达到腐蚀条件：' +
         g_corrosionThresholdState.reason + '；污染度 ' + (pollution >= 0 ? pollution : '未知') +
-        '，本账号仓库 ' + warehouseUsed + '/' + STASH_SLOT_COUNT + ' 格';
+        '，本账号仓库 ' + warehouseUsed + '/' + warehouseCapacity + ' 格';
     g_corrosionBatchActive = true;
     return true;
 }

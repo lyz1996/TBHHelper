@@ -1137,22 +1137,38 @@ class WebHost:
         }
 
     def _synthesis_grade_options(self):
+        fn = self.controller.get("synthesis_grade_options")
+        if callable(fn):
+            try:
+                corr_enabled = self._var_bool("auto_corrosion_var")
+                corr_map = self.controller.get("CORROSION_GRADE_LABEL_TO_VALUE") or {}
+                corr_label = self._var("corrosion_grade_var", "")
+                corr_val = corr_map.get(corr_label, 0)
+                pairs = fn(corr_enabled, corr_val)
+                if pairs:
+                    return [str(label) for label, _ in pairs]
+            except Exception:
+                pass
+        boxes = getattr(self.app, "synthesis_grade_boxes", None) or []
+        if boxes:
+            try:
+                first = boxes[0]
+                widget = first[1] if isinstance(first, (tuple, list)) and len(first) >= 2 else first
+                values = widget.cget("values")
+                if isinstance(values, str):
+                    values = values.split()
+                parsed = [str(value) for value in values if str(value)]
+                if parsed:
+                    return parsed
+            except Exception:
+                pass
         mapping = self.controller.get("GRADE_VALUE_TO_LABEL")
         if isinstance(mapping, dict) and mapping:
             try:
                 return [str(mapping[key]) for key in sorted(mapping)]
             except Exception:
                 pass
-        boxes = getattr(self.app, "synthesis_grade_boxes", None) or []
-        if not boxes:
-            return []
-        try:
-            values = boxes[0].cget("values")
-            if isinstance(values, str):
-                values = values.split()
-            return [str(value) for value in values]
-        except Exception:
-            return []
+        return []
 
     def _corrosion_grade_options(self):
         try:
@@ -1561,7 +1577,21 @@ class WebHost:
                 grade = str(payload.get("maxGrade") or "")
                 options = self._synthesis_grade_options()
                 if options and grade not in options:
-                    raise ValueError("未知合成品级")
+                    val_fn = self.controller.get("synthesis_grade_value")
+                    mapped = None
+                    if callable(val_fn):
+                        try:
+                            target_val = val_fn(grade, -1)
+                            if target_val >= 0:
+                                for opt in options:
+                                    if val_fn(opt, -1) == target_val:
+                                        mapped = opt
+                                        break
+                        except Exception:
+                            mapped = None
+                    if mapped is None:
+                        raise ValueError("未知合成品级")
+                    grade = mapped
                 self._require_var(grade_vars[category]).set(grade)
             callback = getattr(app, "on_rule_changed", None)
             if callable(callback):

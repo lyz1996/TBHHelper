@@ -94,3 +94,13 @@ PE 图标修改应只作用于 bootloader stub，再拼回原归档 overlay，�
 - **修复规则变更冷却延迟**：`startLoop()` 在自动腐蚀处于开启状态时重置 `g_corrosionNextCheckAt = 0`，修改类别规则、最高品级、仓库参与开关或阈值后立即生效，不再等待原间隔计时器。
 - **修复跳过无提示问题**：新增 `describeCorrosionNoCandidates()`，当已达触发条件但无可腐蚀候选时，通过 `本轮腐蚀跳过：...`（命中控制器可见日志白名单 `本轮腐蚀`）节流写入运行日志，明确区分未启用类别、仓库物品未参与、圣物保护冲突、价格缓存缺失与品级上限/保护清单过滤；前端自动腐蚀页与总览页同步增加醒目提示。
 - **修复堆叠材料部分腐蚀与污染增量回传**：`processCorrosionBatch()` 仅按允许来源（仅背包或含仓库/材料仓库）计算提交数量，同时保留 `totalQuantity` 作为腐蚀前总数量；`finishCorrosionBatch()` 仅对完全移除的 UID 调用 `localSaveDropItems()`，并修复 `response.pollutionGain` 被 `pending.pollutionGain`（`null`）覆盖的问题。
+
+## compat11 合成品级联动修复与 1.4.3 DLC 自适应存仓（v1.4.3.13，2026-12-29）
+
+构建标签 `20261229-build143-compat11`，产物 `dist/TBH助手-1.4.3.13.exe`：
+
+- **修复合成品级下拉选择失效**：`webui/host.py` `_synthesis_grade_options()` 原直接返回 `GRADE_VALUE_TO_LABEL`（`普通及以下..神圣及以下`），当自动腐蚀开启时控制器 `sync_synthesis_grade_options()` 会把变量值切为 `罕见～神圣` 等区间文案，导致前端 Select `selectedKey` 失配、选择后回弹空白。现优先调用控制器 `synthesis_grade_options(auto_corrosion, corrosion_max_grade)`（回退读取 `synthesis_grade_boxes` 中 `(var, widget)` 元组的 `widget.cget("values")`），并在 `synthesis.category.set` 中兼容按品级值归一化映射。
+- **1.4.3 自动存仓链路重映射**：`AUTO_DEPOSIT_BRIDGE_CURRENT` 由旧版 `sj.iti @0x9181e0` 更新为 1.4.3 `tc.kcy @0x8a9ce0`，新增只读预校验 `tc.kcz(MoveRequest) -> ValidationResult @0x8a9fc0`，`resolveMoveResultCallback()` 兼容 1.4.3 `tc.<>c`（动态定位 `Action<MoveResult>` 静态字段与 `ret` 空回调 `kcg @0x70be20`）。
+- **材料仓库 DLC 自适应**：通过 `zt.xy.mbw() @0x978db0`（内部检查 `DLCManager.ium(5413620)`）判定账号是否拥有材料仓库 DLC，结合 `zt.xy.mcb(itemKey) @0x979530` 与 `tc.kcz` 预校验，仅在拥有 DLC 且该物品归属材料仓库时以 `ESlotType.MATERIALSTASH (6)`、`TargetIndex = itemKey` 存入材料仓库并按「材料仓库」数量确认；无 DLC 或非材料仓库物品自动回退至普通仓库。
+- **扩展仓库页 DLC 自适应**：`readPlacedUidsBackpackStash()` 读取 `StashSaveData.IsUnLock` 统计真实已解锁容量 `stashCapacity` 与已解锁页数 `stashUnlockedPages`（取代硬编码 7 页 / 343 格）；`firstEmptyStashIndex` 仅从已解锁空位选取并经 `tc.kcz` 校验；`corrosionThresholdStateFor()`、`corrosionThresholdAllows()` 与 `fridaInventoryRowsSnapshot()` 同步改用 `effectiveStashCapacity()`，确保未购买扩展仓库页 DLC 的玩家仓库占用百分比与腐蚀触发准确无误。
+- **1.4.3 魔方合成异常隔离**：1.4.3 重构了 `UI_Cube` 自动填充与魔方入口，`startLoop()` 捕获旧合成桥接异常并优雅跳过，防止误开自动合成时中断开箱/腐蚀/存仓/门票主循环。

@@ -3,7 +3,7 @@
 > **项目说明**
 > 本项目由 [yumizhou](https://gitee.com/Lyz515524127)（GitHub：[lyz1996](https://github.com/lyz1996)）基于原项目 [buguniaoOVO/TBHHelper](https://github.com/buguniaoOVO/TBHHelper) 二次开发并独立维护，面向 **TaskBarHero 游戏 Ver 1.4.3** 持续适配与体验升级。原项目 [LICENSE](LICENSE)（MIT）与 [NOTICE.md](NOTICE.md) 完整保留；本项目非官方发布，与原维护者及游戏开发方无关联。
 
-**当前版本：v1.4.3.12**（脚本构建标签 `20261229-build143-compat10`，发布产物：`TBH助手-1.4.3.12.exe`）
+**当前版本：v1.4.3.13**（脚本构建标签 `20261229-build143-compat11`，发布产物：`TBH助手-1.4.3.13.exe`）
 
 [GitHub 仓库与发行版](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases) · [Gitee 镜像](https://gitee.com/Lyz515524127/tbhhelper/releases) · [使用说明](docs/QUICKSTART.md) · [版本台账](docs/VERSIONS.md) · [构建说明](docs/BUILD.md) · [支持作者](https://ifdian.net/a/yumizhou) · [原项目指路](https://github.com/buguniaoOVO/TBHHelper)
 
@@ -17,9 +17,9 @@
 
 ## 新版本对比之前优化了什么
 
-相比上游 v1.3.85 与早期 Tkinter 界面版本，当前 **v1.4.3.12** 完成了从视觉交互、游戏 1.4.3 底层链路到新版副本/门票玩法与自动腐蚀稳定性的全面升级：
+相比上游 v1.3.85 与早期 Tkinter 界面版本，当前 **v1.4.3.13** 完成了从视觉交互、游戏 1.4.3 底层链路到新版副本/门票玩法、自动腐蚀与 DLC 仓库适配的全面升级：
 
-| 维度 | 早期版本 | 当前 v1.4.3.12 |
+| 维度 | 早期版本 | 当前 v1.4.3.13 |
 | --- | --- | --- |
 | **客户端界面与窗口** | 原生 Tkinter 界面，带系统标题栏，信息密度偏挤 | **React 19 + HeroUI v3 深色玻璃控制台**，内置无边框 WebView2 外壳（**无顶部黑边、窗口四角圆角**、顶栏集成拖动与最小化/最大化/关闭、关闭窗口自动驻留托盘），统一更换 TBH 像素助手图标 |
 | **玩家化文案** | 界面充斥宿主机、沙盒、实例、进程、PID 等技术术语 | 主界面统一改写为**本机游戏、多开游戏、账号、游戏窗口、已连接**等直白玩家用语，底部提示居中展示 |
@@ -76,13 +76,13 @@
 
 ## 快速开始与覆盖更新
 
-1. 从 [GitHub Releases](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases) 或 [Gitee 发行版](https://gitee.com/Lyz515524127/tbhhelper/releases) 下载对应版本，解压到可写目录（本地构建产物为 `dist/TBH助手-1.4.3.12.exe`）。
+1. 从 [GitHub Releases](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases) 或 [Gitee 发行版](https://gitee.com/Lyz515524127/tbhhelper/releases) 下载对应版本，解压到可写目录（本地构建产物为 `dist/TBH助手-1.4.3.13.exe`）。
 2. 从 Steam 启动 **TaskBarHero**，再运行助手 EXE。
 3. 在「账号」页点击 **连接游戏**，核对账号名与地图状态。
 4. 按需在「自动开箱」「自动腐蚀」「仓库」「地图与门票」页配置开关、门槛与保护清单，点击右上角 **一键开启**；需要暂停时点击 **全部关闭**。
 5. **覆盖更新**：先通过托盘右键或右上角「更多 → 退出助手」完全退出旧版本，再覆盖程序文件即可保留原有配置（`auto_synthesis_config.json`）与历史统计记录（`auto_synthesis_history.jsonl` / `auto_synthesis_rare_drops.jsonl`），建议提前备份目录。
 
-> 更多说明请参阅 [快速上手](docs/QUICKSTART.md) 与 [v1.4.3.12 更新说明](docs/RELEASE-v1.4.3.12.md)。
+> 更多说明请参阅 [快速上手](docs/QUICKSTART.md) 与 [v1.4.3.13 更新说明](docs/RELEASE-v1.4.3.13.md)。
 
 ---
 

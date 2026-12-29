@@ -234,7 +234,7 @@ export function WarehousePage() {
             <GlassCard>
               <CardHeader
                 title="自动存仓"
-                subtitle="将背包中不再参与合成的物品按间隔转入仓库，仓库有空位时才会执行。"
+                subtitle="将背包中不再参与合成的物品按间隔转入仓库；自动识别材料仓库与扩展仓库页 DLC。"
                 icon={<PackageCheck className="size-[17px]" />}
                 action={
                   <div className="flex items-center gap-2">
@@ -248,7 +248,7 @@ export function WarehousePage() {
               <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
                 <SettingSwitch
                   label="自动存放背包物品"
-                  description="逐件存入有空位的仓库页；不会存入需要保留的合成材料。"
+                  description="已拥有材料仓库 DLC 时，可放入材料仓库的物品自动优先存入材料仓库；其余物品按顺序存入已解锁的普通仓库页，不会尝试存入未解锁的 DLC 仓库页。"
                   checked={config.autoDeposit}
                   onChange={(value) => void act("config.set", { key: "autoDeposit", value })}
                 />

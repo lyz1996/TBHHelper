@@ -248,8 +248,17 @@ export function BoxesPage() {
                       <InlineSelect
                         label={`${category.label}最高合成品级`}
                         value={rule.maxGrade}
-                        options={state.synthesisGradeOptions}
+                        options={
+                          rule.maxGrade &&
+                          !state.synthesisGradeOptions.includes(rule.maxGrade)
+                            ? [rule.maxGrade, ...state.synthesisGradeOptions]
+                            : state.synthesisGradeOptions
+                        }
                         compact
+                        disabled={
+                          state.synthesisGradeOptions.length === 0 ||
+                          rule.maxGrade === "无可合成品级"
+                        }
                         onChange={(value) =>
                           void act("synthesis.category.set", {
                             category: category.key,
