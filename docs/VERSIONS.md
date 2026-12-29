@@ -6,11 +6,12 @@
 
 - 格式：`v1.4.3.N`，其中 `1.4.3` 表示所适配的游戏版本，第四位 `N` 为本仓库维护序号，每次发布实质更新递增 1。
 - 同步位置（发布时必须全部一致）：
-  1. `maintenance/direct-connect/build_feature_update.py` 的 `BUILD_VERSION`（写入 `APP_VERSION` 与 PE 的 FileVersion / ProductVersion）；
+  1. 控制器 `APP_VERSION` 与 PE 的 FileVersion / ProductVersion；当前 HeroUI 版本的本地构建脚本是 `.workbuddy/tools/build_hero_ui_release.py`（`VERSION` 同时写入三处）。历史构建器 `maintenance/direct-connect/build_feature_update.py` 的 `BUILD_VERSION` 仅用于旧打包链；
   2. Git tag `v1.4.3.N` 与 GitHub Release / Gitee 发行版的标签；
   3. `README.md`、`docs/QUICKSTART.md` 中的当前版本与下载链接；
   4. `maintenance/direct-connect/auto_synthesis_frida.js` 的 `SCRIPT_BUILD_TAG`（格式 `YYYYMMDD-build143-compatN`，仅在 Frida 脚本变更时递增，用于核对 EXE 内嵌脚本）；
-  5. `docs/VERSIONS.md` 本表新增一行。
+  5. `docs/VERSIONS.md` 本表新增一行；
+  6. `webui/package.json` 的版本号与 `webui/README.md` 的说明。
 - 自动更新检测读取 `https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases.atom`，只识别 `v?[0-9]+(.[0-9]+){1,3}` 形式的标签，因此标签必须是纯数字点分，不能带 `-compat` 等后缀。
 - 上游 `v1.3.85`、历史 `docs/RELEASE-v1.3.xx.md` 与旧标签 `v1.4.3-compat` 保留为历史记录，不参与版本比较。
 
@@ -18,6 +19,8 @@
 
 | 版本 | 日期 | 对应构建标签 | 主要内容 |
 | --- | --- | --- | --- |
+| v1.4.3.12 | 2026-12-29 | `20261229-build143-compat10`（自动腐蚀全链路优化与保护修复） | **自动腐蚀诊断与执行优化 + 简化产物命名**：修复 `g_corrosionProtectRelics` 前缀长度错误（`prefix === '7'` 恒为 false → `/^7[0-9]/`）导致保护圣物失效的问题；修复 `finishCorrosionBatch` 中 `pollutionGain` 被覆盖为 `null` 的问题；修复堆叠材料跨背包/材料仓库在「仅背包」模式下按总堆叠数提交及部分消耗误清本地记录的问题；配置变更时立即重置腐蚀检测节流，开启类别/仓库选项后无需等待上一轮冷却；达到触发条件但未启用任何类别、仅背包无候选（仓库存在可腐蚀物品）、保护圣物冲突或价格缓存未命中时，在自动腐蚀页与总览页醒目提示，并在运行日志输出节流后的明确跳过原因（`本轮腐蚀跳过：...`）；构建产物命名统一简化为 `dist/TBH助手-1.4.3.12.exe`（移除 `-HeroUI` 后缀） |
+| v1.4.3.11 | 2026-12-29 | `20261229-build143-compat9`（新增保护圣物、新版地图/门票与副本宝箱自动开箱） | **可见客户端重构为 React 19 + HeroUI v3 深色玻璃控制台 + 1.4.3 新版门票/副本宝箱自动化**：新增 `webui/`（Vite + Tailwind 4 + Recharts + Lucide）与 `webui/host.py` 进程内桥接；原 Tk 窗口隐藏并作为控制层，原自动开箱/腐蚀/存仓/统计逻辑不改；新增本地 127.0.0.1 随机端口 + 一次性 token、状态轮询、动作队列、WebView2 无边框外壳（内置 `TBHWebShell.exe`，顶栏集成拖动/最小化/最大化/关闭；WebView2 不可用时回退 Edge `--app`）、托盘、`messagebox` 代理转 toast；移除侧栏「本地管理员」身份卡与总览问候语；**移除掉落预览（观星）** 的导航、页面与恢复项并在启动时强制关闭；界面改为铺满窗口、提示居中、TBH 像素助手图标与玩家化连接文案；腐蚀保护清单新增保护圣物；隐藏南瓜灯峡谷/杰克入场券入口（后端逻辑保留）；**新增 1.4.3 丰饶/镀金/闪耀裂隙/璀璨裂隙入口与门票自动化**（`zt.zn.nds/ndt/ndu/mza/myk/myl`、`StageManager.koj/kok`、可交易与不可交易灵魂石合并计数、丰饶/镀金阶段选择默认最高可进、保留普通/污染 Boss 自动挑战）并将 `EBoxType` 3–6 副本宝箱接入自动开箱与掉落统计；构建产物 `dist/TBH助手-1.4.3.11-HeroUI.exe`（本地迭代版本，随 v1.4.3.12 一并发布） |
 | v1.4.3.10 | 2026-12-28 | `20261228-build143-compat8` | 界面样式重构为 **HeroUI 浅色主题（HeroUI Blue / Zinc）**：zinc-100 画布 + 白卡 + 1px `#E4E4E7` hairline + 10px 圆角（路线 C：四角 1:1 贴图 + 1px 直边条，启动 7s、30 卡 0.9s；路线 A 遮罩双线、路线 B 9-slice 启动 64s 均实测淘汰）；主按钮实心蓝 `#006FEE`（hover `#005BC4` / pressed `#004493`），描边/Utility 按钮 `relief=solid` + 蓝 hover 边 + 蓝 focus 环，`style.map` 改 first-match（修复 pressed 从未显示），Ghost/GhostDanger/Sponsor 焦点统一，`TCheckbutton` 焦点淡蓝底+蓝字；KPI `#18181B`；导航 `#E6F1FE` 底 + 3px 蓝条；开关蓝轨道；表格/日志/统计 tab 蓝下划线；「重置数据」danger-soft；10 档品质色按白底/选中蓝底重校；仅改 `ui_replacement.py` 样式层与 `reset_hook_entry_src.py` 4 个颜色（重注入），事件/逻辑未动；`APP_VERSION`=PE=tag=`1.4.3.10` |
 | v1.4.3.9 | 2026-12-28 | `20261228-build143-compat8` | 界面样式重构「白底黑金 · Obsidian & Amber」：灰画布+白卡片+hairline 分层、墨黑主按钮+金边、金刻线与金 KPI、Ghost/GhostDanger 顶栏按钮分级、金轨道开关、token 化全部硬编码色、选中行 `#EADFCB` / 导航选中底 `#F1E6D3`、状态 tag 去背景、重置按钮配色同步；仅改 `ui_replacement.py` 样式层，事件/逻辑未动；`APP_VERSION`=PE=tag=`1.4.3.9` |
 | v1.4.3.8 | 2026-12-28 | `20261228-build143-compat8` | compat1~7 全部适配（版本守卫、服务器腐蚀链路、原生开箱、统计/掉落明细、活动记录、启动摘要、无效物品清理），新增：`zt.zn` 嵌套类关卡桥接修复掉落记录/账号页地图名；wiki 数据接口重建 1.4.3 物品名称表（7567 条，新增 457）并迁移历史记录名称/品级；统计页「重置数据」按钮；作者署名更换为 yumizhou、支持页改为 `https://ifdian.net/a/yumizhou`、更新源改到本仓库 Release |

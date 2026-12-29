@@ -3,25 +3,172 @@ def main():
     # Install the shell identity before Tk creates its first native window.
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
         ctypes.c_wchar_p('TBH.Helper.BlackYellow'))
+    # Extend CHALLENGE_TARGET_OPTIONS with 1.4.3 Material/Gold dungeons and
+    # Shining/Radiant Rifts before App initializes so normalize_challenge_targets
+    # and persistence handle all groups seamlessly.
+    existing_challenge_options = tuple(globals().get('CHALLENGE_TARGET_OPTIONS') or ())
+    existing_keys = {row[0] for row in existing_challenge_options if isinstance(row, (list, tuple)) and row}
+    extended_challenge_options = (
+        ('materialTorment', '丰饶 · 折磨', 'material', '颗', 1),
+        ('materialHell', '丰饶 · 地狱', 'material', '颗', 1),
+        ('materialNightmare', '丰饶 · 噩梦', 'material', '颗', 1),
+        ('materialNormal', '丰饶 · 普通', 'material', '颗', 1),
+        ('goldTorment', '镀金 · 折磨', 'gold', '颗', 1),
+        ('goldHell', '镀金 · 地狱', 'gold', '颗', 1),
+        ('goldNightmare', '镀金 · 噩梦', 'gold', '颗', 1),
+        ('goldNormal', '镀金 · 普通', 'gold', '颗', 1),
+        ('shiningRift90', '闪耀裂隙 · 90级', 'shiningRift', '张', 1),
+        ('shiningRift80', '闪耀裂隙 · 80级', 'shiningRift', '张', 1),
+        ('shiningRift65', '闪耀裂隙 · 65级', 'shiningRift', '张', 1),
+        ('shiningRift50', '闪耀裂隙 · 50级', 'shiningRift', '张', 1),
+        ('shiningRift40', '闪耀裂隙 · 40级', 'shiningRift', '张', 1),
+        ('radiantRift90', '璀璨裂隙 · 90级', 'radiantRift', '张', 1),
+        ('radiantRift80', '璀璨裂隙 · 80级', 'radiantRift', '张', 1),
+        ('radiantRift65', '璀璨裂隙 · 65级', 'radiantRift', '张', 1),
+        ('radiantRift50', '璀璨裂隙 · 50级', 'radiantRift', '张', 1),
+        ('radiantRift40', '璀璨裂隙 · 40级', 'radiantRift', '张', 1),
+    )
+    additions = tuple(row for row in extended_challenge_options if row[0] not in existing_keys)
+    if additions:
+        globals()['CHALLENGE_TARGET_OPTIONS'] = existing_challenge_options + additions
     original_tk_init = tk.Tk.__init__
     original_app_init = App.__init__
+    original_messagebox = messagebox
+
+    try:
+        webui_dir = BUNDLE_DIR / 'webui'
+        webui_available = ((webui_dir / 'host.py').is_file() and
+                           (webui_dir / 'dist' / 'index.html').is_file())
+    except Exception:
+        webui_dir = None
+        webui_available = False
+
+    notification_sink = []
+    if webui_available:
+        # The real controller is kept intact as the automation engine.  Route
+        # its native modal dialogs into the web UI instead of letting hidden
+        # Tk message boxes block the withdrawn window.
+        globals()['_tbh_web_notifications'] = notification_sink
+
+        class _WebMessageBox:
+            def _record(self, level, title, message):
+                notification_sink.append({
+                    'level': level,
+                    'title': '' if title is None else str(title),
+                    'message': '' if message is None else str(message)[:2000],
+                })
+                if len(notification_sink) > 120:
+                    del notification_sink[:-120]
+
+            def showinfo(self, title=None, message=None, **options):
+                self._record('info', title, message)
+                return 'ok'
+
+            def showwarning(self, title=None, message=None, **options):
+                self._record('warning', title, message)
+                return 'ok'
+
+            def showerror(self, title=None, message=None, **options):
+                self._record('error', title, message)
+                return 'ok'
+
+            def askyesno(self, title=None, message=None, **options):
+                self._record('warning', title, message)
+                return False
+
+            def askokcancel(self, title=None, message=None, **options):
+                self._record('warning', title, message)
+                return False
+
+            def askretrycancel(self, title=None, message=None, **options):
+                self._record('warning', title, message)
+                return False
+
+            def askquestion(self, title=None, message=None, **options):
+                self._record('warning', title, message)
+                return 'no'
+
+            def askyesnocancel(self, title=None, message=None, **options):
+                self._record('warning', title, message)
+                return False
+
+        globals()['messagebox'] = _WebMessageBox()
+
+    def show_legacy_window(window, reason=''):
+        try:
+            globals()['messagebox'] = original_messagebox
+        except Exception:
+            pass
+        try:
+            if reason:
+                file_log('webui', 'fallback-legacy-ui', {'error': str(reason)[:500]})
+        except Exception:
+            pass
+        try:
+            window.deiconify()
+            window.lift()
+        except Exception:
+            pass
 
     def hidden_tk_init(window, *args, **kwargs):
         original_tk_init(window, *args, **kwargs)
         window.withdraw()
         window.iconbitmap(str(BUNDLE_DIR / 'app_icon.ico'))
 
-    def branded_app_init(window, *args, **kwargs):
+    def web_app_init(window, *args, **kwargs):
         original_app_init(window, *args, **kwargs)
         window.update_idletasks()
         window._ui_sync_native_brand_icons()
-        window.deiconify()
+
+        # 观星 / 掉落预览已从产品中移除。保持旧控制器状态机兼容，但强制
+        # 关闭并清理恢复项，确保一键开启不会再启用该功能。
+        try:
+            changed = False
+            cfg = window.cfg if isinstance(window.cfg, dict) else {}
+            if 'showDropPreview' in cfg:
+                cfg['showDropPreview'] = False
+                changed = True
+            saved = cfg.get('lastAutomationSettings')
+            if isinstance(saved, dict) and 'showDropPreview' in saved:
+                saved.pop('showDropPreview', None)
+                changed = True
+            variable = getattr(window, 'drop_preview_var', None)
+            if variable is not None and variable.get():
+                variable.set(False)
+                changed = True
+            if changed:
+                try:
+                    save_config(cfg)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+        if not webui_available:
+            # Keep a working fallback if an old installation has no web bundle.
+            show_legacy_window(window, 'web bundle is missing')
+        else:
+            try:
+                host_path = webui_dir / 'host.py'
+                host_namespace = {
+                    '__name__': 'tbh_webui_host',
+                    '__file__': str(host_path),
+                }
+                exec(compile(host_path.read_text(encoding='utf-8'), str(host_path), 'exec'),
+                     host_namespace)
+                def fallback(error):
+                    show_legacy_window(window, 'web host start failed: ' + str(error))
+
+                host = host_namespace['install'](window, webui_dir, globals(), fallback=fallback)
+                window._web_shell = host
+            except Exception as exc:
+                show_legacy_window(window, 'web host load failed: ' + str(exc))
         # The preserved entry point installs its close handler after App() returns.
         window.after_idle(lambda: window.protocol('WM_DELETE_WINDOW', window._ui_close_to_tray))
 
     original_main = types.FunctionType('__TBH_ORIGINAL_MAIN_CODE__', globals(), 'main')
     tk.Tk.__init__ = hidden_tk_init
-    App.__init__ = branded_app_init
+    App.__init__ = web_app_init
     try:
         return original_main()
     finally:
@@ -1550,12 +1697,29 @@ def _build_ui(self):
         except Exception:
             targets = []
         options = {'全部账号': None}
+        used = {'全部账号'}
+        mode_counts = {}
         for target in targets or []:
             pid = safe_int(target.get('pid'), 0)
             if pid <= 0:
                 continue
-            label = str(target.get('label') or ('游戏实例 ' + str(pid)))
-            options[f'{label} · PID {pid}'] = pid
+            identity = (getattr(self, '_account_identity_by_pid', {}) or {}).get(pid) or {}
+            username = str(identity.get('displayName') or '').strip()
+            if username == '待读取':
+                username = ''
+            mode_label = '多开窗口' if target.get('sandboxed') else '本机游戏'
+            mode_counts[mode_label] = mode_counts.get(mode_label, 0) + 1
+            box_name = str(target.get('boxName') or '').strip()
+            if username:
+                label = f'{mode_label} · {username}'
+            elif box_name and target.get('sandboxed'):
+                label = f'多开窗口 · {box_name}'
+            else:
+                label = f'{mode_label} {mode_counts[mode_label]}'
+            if label in used:
+                label = f'{label} · {mode_counts[mode_label]}'
+            used.add(label)
+            options[label] = pid
         return options
 
     def refresh_warehouse_accounts():
@@ -3148,7 +3312,7 @@ def _build_ui(self):
     protected_row = ttk.Frame(corrosion_body, style='Panel.TFrame')
     protected_row.grid(row=5, column=0, columnspan=4, sticky='ew', pady=(4, 2))
     for column, (label, variable) in enumerate((('跳过供奉材料', self.corrosion_protect_offering_var),
-            ('跳过灵魂石', self.corrosion_protect_soulstones_var), ('跳过杰克入场券', self.corrosion_protect_jack_var))):
+            ('跳过灵魂石', self.corrosion_protect_soulstones_var), ('保护圣物', self.corrosion_protect_relics_var))):
         check = ttk.Checkbutton(protected_row, text=label, variable=variable, command=self.on_rule_changed)
         check.grid(row=0, column=column, sticky='w', padx=(0, 12))
         self.runtime_controls.append((check, 'normal'))
@@ -3201,7 +3365,7 @@ def _build_ui(self):
     # Map / ticket challenges
     map_page = self._ui_page_contents['map']
     map_page.columnconfigure(0, weight=1)
-    page_heading(map_page, '地图', '门票挑战优先；自动地图巡查会避开 Boss 与南瓜灯峡谷关卡')
+    page_heading(map_page, '地图', '门票挑战优先；自动地图巡查会避开 Boss 关卡')
     map_columns = ttk.Frame(map_page, style='TFrame')
     map_columns.grid(row=2, column=0, sticky='nsew')
     map_columns.columnconfigure(0, weight=1)
@@ -3209,13 +3373,15 @@ def _build_ui(self):
     challenge_box, challenge_body = card(map_columns, '门票挑战与 Boss', '各类门票库存严格大于对应门槛时进入目标关卡；入场后由游戏持续战斗，助手不会重复提交挑战。')
     challenge_box.grid(row=0, column=0, sticky='nsew', padx=(0, 6), pady=(0, 16))
     self.auto_boss_var = tk.BooleanVar(value=bool(self.cfg.get('autoBoss', False)) if self.license_valid else False)
-    self.auto_boss_switch = ttk.Checkbutton(challenge_body, text='启用灵魂石挑战 Boss', variable=self.auto_boss_var, command=self.apply_runtime_config)
+    self.auto_boss_switch = ttk.Checkbutton(challenge_body, text='启用门票关卡自动挑战', variable=self.auto_boss_var, command=self.apply_runtime_config)
     self.auto_boss_switch.pack(anchor='w', pady=3)
     self.runtime_controls.append((self.auto_boss_switch, 'normal'))
     self.auto_halloween_event_var = tk.BooleanVar(value=bool(self.cfg.get('autoHalloweenEvent', False)) if self.license_valid else False)
-    self.auto_halloween_event_switch = ttk.Checkbutton(challenge_body, text='启用杰克入场券挑战南瓜灯峡谷', variable=self.auto_halloween_event_var, command=self.apply_runtime_config)
-    self.auto_halloween_event_switch.pack(anchor='w', pady=3)
-    self.runtime_controls.append((self.auto_halloween_event_switch, 'normal'))
+    dungeon_tier_labels = {0: '最高可进', 1: '1 阶段', 2: '2 阶段', 3: '3 阶段'}
+    self.material_dungeon_tier_var = tk.StringVar(
+        value=dungeon_tier_labels.get(max(0, min(3, safe_int(self.cfg.get('materialDungeonTier'), 0))), '最高可进'))
+    self.gold_dungeon_tier_var = tk.StringVar(
+        value=dungeon_tier_labels.get(max(0, min(3, safe_int(self.cfg.get('goldDungeonTier'), 0))), '最高可进'))
     self.challenge_summary_var = tk.StringVar(value=challenge_targets_summary(normalize_challenge_targets(self.cfg.get('challengeTargets'), self.cfg.get('autoBossMinStones', 1))))
     ttk.Label(challenge_body, textvariable=self.challenge_summary_var, style='PanelMuted.TLabel', wraplength=500, justify='left').pack(anchor='w', pady=(7, 8))
     ttk.Button(challenge_body, text='分别设置门票数量  →', style='Utility.TButton', command=self.open_challenge_settings).pack(anchor='w')
@@ -3239,7 +3405,7 @@ def _build_ui(self):
     self.map_switch_interval_spin.bind('<FocusOut>', lambda _event: self.on_rule_changed())
     self.runtime_controls.append((self.map_switch_interval_spin, 'normal'))
 
-    plague_box, plague_body = card(map_columns, '瘟疫之地自动前往', '每隔设定时间检查地图；Boss 与南瓜灯峡谷期间不会打断当前挑战。')
+    plague_box, plague_body = card(map_columns, '瘟疫之地自动前往', '每隔设定时间检查地图；Boss 挑战期间不会打断当前挑战。')
     plague_box.grid(row=0, column=1, sticky='nsew', padx=(6, 0), pady=(0, 16))
     self.auto_plague_map_var = tk.BooleanVar(value=bool(self.cfg.get('autoPlagueMapEnabled', False)) if self.license_valid else False)
     self.auto_plague_map_switch = ttk.Checkbutton(plague_body, text='启用自动前往瘟疫之地',
@@ -3821,6 +3987,10 @@ def _build_ui(self):
             'tradeShipDeferredItems': deferred_items,
             'bossTicketCheckIntervalMinutes': read_minutes(self.ticket_check_interval_var, 1),
             'bossTicketCheckIntervalMs': read_minutes(self.ticket_check_interval_var, 1) * 60000,
+            'materialDungeonTier': {'最高可进': 0, '1 阶段': 1, '2 阶段': 2, '3 阶段': 3}.get(
+                self.material_dungeon_tier_var.get(), 0),
+            'goldDungeonTier': {'最高可进': 0, '1 阶段': 1, '2 阶段': 2, '3 阶段': 3}.get(
+                self.gold_dungeon_tier_var.get(), 0),
             'mapSwitchMinimumIntervalSeconds': max(2, min(3600, safe_int(self.map_switch_interval_var.get(), 10))),
             'autoPlagueMapEnabled': self.auto_plague_map_var.get() is True,
             'autoPlagueDifficulty': {'噩梦': 1, '地狱': 2, '折磨': 3}.get(self.auto_plague_difficulty_var.get(), 3),
@@ -3836,7 +4006,7 @@ def _build_ui(self):
             'corrosionProtectOfferingMaterials': self.corrosion_protect_offering_var.get() is True,
             'corrosionProtectSoulstones': self.corrosion_protect_soulstones_var.get() is True,
             'corrosionProtectJackTickets': self.corrosion_protect_jack_var.get() is True,
-            'corrosionProtectRelics': False,
+            'corrosionProtectRelics': self.corrosion_protect_relics_var.get() is True,
             'corrosionRelicProtectedGrades': [],
             'corrosionExcludeOfferingCoins': self.corrosion_protect_offering_var.get() is True,
             'corrosionProtectedGrades': [],
@@ -3859,6 +4029,11 @@ def _build_ui(self):
         self.auto_trade_ship_min_price_var.set(str(normalize_nonnegative_float(self.cfg.get('autoTradeShipMinPriceCny'), 1.0)))
         self.auto_trade_ship_max_price_var.set(str(normalize_nonnegative_float(self.cfg.get('autoTradeShipMaxPriceCny'), 0.0)))
         self.ticket_check_interval_var.set(str(self.cfg.get('bossTicketCheckIntervalMinutes', 1)))
+        dungeon_tier_labels = {0: '最高可进', 1: '1 阶段', 2: '2 阶段', 3: '3 阶段'}
+        self.material_dungeon_tier_var.set(dungeon_tier_labels.get(
+            max(0, min(3, safe_int(self.cfg.get('materialDungeonTier'), 0))), '最高可进'))
+        self.gold_dungeon_tier_var.set(dungeon_tier_labels.get(
+            max(0, min(3, safe_int(self.cfg.get('goldDungeonTier'), 0))), '最高可进'))
         self.map_switch_interval_var.set(str(self.cfg.get('mapSwitchMinimumIntervalSeconds', 10)))
         self.auto_plague_map_var.set(bool(self.cfg.get('autoPlagueMapEnabled', False)))
         self.auto_plague_difficulty_var.set({1: '噩梦', 2: '地狱', 3: '折磨'}.get(
@@ -3872,7 +4047,7 @@ def _build_ui(self):
         self.corrosion_protect_offering_var.set(self.cfg.get('corrosionProtectOfferingMaterials') is not False)
         self.corrosion_protect_soulstones_var.set(self.cfg.get('corrosionProtectSoulstones') is not False)
         self.corrosion_protect_jack_var.set(self.cfg.get('corrosionProtectJackTickets') is not False)
-        self.corrosion_protect_relics_var.set(False)
+        self.corrosion_protect_relics_var.set(self.cfg.get('corrosionProtectRelics') is not False)
         category_rules = self.cfg.get('corrosionCategoryRules') if isinstance(self.cfg.get('corrosionCategoryRules'), dict) else {}
         for key, enabled_var in self.corrosion_category_enabled_vars.items():
             rule = category_rules.get(key) if isinstance(category_rules.get(key), dict) else {}
@@ -4527,4 +4702,3 @@ def _build_ui(self):
     self.after_idle(lambda: self.protocol('WM_DELETE_WINDOW', close_to_tray))
     self.exit_button.configure(command=self.on_close)
     self.auto_start_button.configure(command=start_automation)
-

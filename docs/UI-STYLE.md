@@ -1,57 +1,102 @@
-# 界面样式说明（HeroUI 浅色主题 · HeroUI Blue / Zinc）
+# 客户端界面说明（HeroUI v3 · 深色玻璃控制台）
 
-自 **v1.4.3.10** 起，桌面助手 EXE 端界面采用 **HeroUI 浅色设计语言**（参考 [heroui.com](https://heroui.com) / [heroui.pro](https://heroui.pro)：HeroUI 蓝主色 `#006FEE` + Zinc 中性色 + 白卡片软圆角 + soft 底 chips + 蓝色焦点环）。**只改样式层**：`maintenance/direct-connect/ui_replacement.py` 的 `_configure_theme`（颜色 token + ttk 样式表 + 圆角/开关贴图）与 `_build_ui` 的视觉属性，以及包装入口 `.workbuddy/tools/reset_hook_entry_src.py` 里「重置数据」按钮的 4 个颜色；**事件绑定、回调、控件数量与层级、文字内容、字体字号、布局几何均未改动**。
+自 **v1.4.3.11** 起，TBH 助手的可见客户端由 **React 19 + HeroUI v3 + Tailwind CSS v4** 实现，视觉参考 [HeroUI Pro 展示页](https://heroui.com/#pro) 的深色玻璃仪表盘风格：深色渐变画布、半透明大圆角卡片、紫蓝渐变主操作、细描边与柔和阴影。
 
-> 技术前提：助手 EXE 是 Python 3.14 + tkinter/ttk（clam 主题）原生桌面界面，以字节码形式打包在 PyInstaller 单文件中，**不能直接引入 React 版 HeroUI 组件**；本方案是把 HeroUI 的设计系统（色彩、层级、状态、圆角、chip、焦点环）1:1 移植到 ttk 与 Canvas/PIL 绘制能力上。
+## 运行结构
 
-## 设计原则
+原控制器是打包在 EXE 里的 Python 3.14 字节码，核心自动化逻辑与之紧密耦合。本次重构**不重写核心控制器**，而是把它的 Tk 窗口保持隐藏，作为控制层运行：
 
-1. **三级明度替代阴影**：画布 zinc-100 `#F4F4F5` + 白卡片/侧栏/顶栏 `#FFFFFF` + 1px zinc-200 `#E4E4E7` hairline。tk 无投影，靠色差与细线分层；白＝抬起、灰＝下沉。
-2. **HeroUI 蓝管动作与状态**：主操作（一键开启 / 连接 / 立即转入一轮 / 立即检测更新等）用实心蓝 `#006FEE` 白字；描边按钮（启动游戏 / 查询报价 / 刷新仓库等）白底 zinc-300 边 + hover 淡蓝边 + focus 蓝环；Ghost 按钮（GitHub 发布页 / 隐藏游戏窗口）透明底 hover zinc-100；`全部关闭`/`退出助手` 用 GhostDanger 红字；每屏实心蓝 ≤2 个。
-3. **中性化文字**：主文字 zinc-900 `#18181B`、次文字 zinc-600 `#52525B`、弱文字 `#6B6B75`（白 / 画布 / 选中蓝三底都 ≥4.5:1）；KPI 大数用 `#18181B`，蓝色留给按钮、选中态、下划线与图表。
-4. **soft 底 + 深字的状态语义**：成功 `#0E793C / #E8FAF0`、警告 `#8A4B08 / #FEF3D6`、危险 `#C20E4D / #FEE7EF`、信息 `#004493 / #E6F1FE`；腐蚀表等 tag 用 soft 底 chip，不再「只设前景」。
-5. **形状分层**：卡片圆角 10px（四角 1:1 贴图 + 四边 1px 直边条，零拉伸开销）；开关为 PIL 超采样圆角轨道（开 `#006FEE` / 关 `#D4D4D8`）；导航选中为淡蓝底 + 3px 蓝条 + 深蓝粗体字；按钮/输入/chip 为直角（ttk 能力边界，靠 padding、浅底与 1px 描边区分）。
-6. **焦点可见**：所有按钮显式 `focuscolor`（clam 默认是 1px 黑环）；outline 系按钮 focus 时为蓝环；开关焦点态 = 淡蓝底 `#E6F1FE` + 文字变蓝 `#005BC4`（双信号、行高不变）。
+```
+PyInstaller EXE
+└─ auto_synthesis_controller（原有控制器）
+   ├─ Tk 根窗口 withdraw（隐藏）
+   ├─ webui/host.py（进程内 HTTP 桥）
+   │  ├─ 127.0.0.1 随机端口，一次性启动 token
+   │  ├─ GET  /api/state  ← Tk 主线程生成的 JSON 快照
+   │  ├─ POST /api/action → 在 Tk 主线程调用原变量与原回调
+   │  └─ POST /api/window/drag（顶栏窗口拖动）
+   └─ webui/shell/TBHWebShell.exe（WebView2 无边框窗口）
+      └─ http://127.0.0.1:.../?token=...
+```
 
-## 关键色值（token）
+- **核心保持**：自动开箱、自动腐蚀、自动存仓、数据统计（以及地图、合成、交易船等原有控制器功能）继续使用原有实现。桥接层只负责读写已有 Tk 变量、调用已有回调/按钮和读取已有数据。
+- **观星 / 掉落预览移除**：新界面没有对应页面、导航或托盘入口；启动时强制写入 `showDropPreview=false`，并从 `lastAutomationSettings` 中删除该项。
+- **活动入口隐藏**：南瓜灯峡谷与杰克入场券入口已从地图页、门票编辑器和腐蚀保护清单移除；对应底层配置与 Frida 逻辑仍保留，便于后续活动复用。
+- **回退**：若 `webui` 资源缺失、桥接加载失败或宿主启动失败，程序会恢复显示旧 Tk 界面。旧 Tk 的界面规范存档在 [legacy/UI-STYLE-tk.md](legacy/UI-STYLE-tk.md)。
+- **关闭行为**：顶栏右侧的关闭按钮只关闭可见客户端窗口，助手继续驻留托盘；托盘菜单可重新打开或退出；界面右上角「更多 → 退出助手」用于彻底退出。退出时同时关闭客户端窗口。
+- **无边框窗口**：内置 WebView2 外壳去掉系统标题栏，初始 1516×989，使用独立可持久化的 WebView2 数据目录；顶栏承担窗口拖动、双击最大化/还原，并在右侧提供最小化、最大化/还原与关闭按钮。关闭按钮的图标仍使用 Windows 习惯的 `×`，但语义由助手控制为「收起到托盘」。
+- **尺寸与状态同步**：拖动、最大化、还原和最小化由 `host.py` 调用 Win32 API；宿主会记住普通窗口尺寸，避免 WinForms 在移除标题栏后恢复时多出标题栏高度。界面状态中的 `nativeWindow` / `windowMaximized` 决定是否显示窗口按钮以及最大化/还原图标。
+- **WebView2 不可用时**：宿主会启动 Microsoft Edge `--app` 应用窗口作为回退（使用独立 Edge profile），此时窗口仍可正常使用，但系统标题栏可能由 Edge 自己绘制。
+- **应用图标**：任务栏、托盘、EXE 与 WebView2 外壳统一使用 Taskbar Hero 像素角色叠加黄色「助手」标签的图标。
+- **失败回退与旧功能**：原生 Tk 的 `messagebox` 被代理，弹出信息会转成界面 toast；不会卡住隐藏窗口。旧的合成忽略清单以 `ItemRuleDialog` 等价能力在界面内重建。
 
-| 语义 | 值 | 用途 |
-| --- | --- | --- |
-| background / panel | `#F4F4F5` / `#FFFFFF` | 画布 / 卡片、侧栏、顶栏、页脚、表体 |
-| panel_alt / field / hover | `#F4F4F5` | 卡内软面、输入填充、表头底、按钮 hover、仓库卡 hover |
-| border / divider / border_strong | `#E4E4E7` / `#E4E4E7` / `#D4D4D8` | hairline / 分隔 / 输入与次要按钮描边 |
-| text / muted / text_weak | `#18181B` / `#52525B` / `#6B6B75` | 三级文字（三底契约全过） |
-| disabled / disabled_fg | `#A1A1AA` / `#8A8A93` | 禁用边框·图标 / 禁用文字 |
-| primary / hover / pressed | `#006FEE` / `#005BC4` / `#004493` | 主按钮、focus 环、开关、下划线、插入光标 |
-| primary_fg / primary_text | `#004493` / `#005BC4` | soft 底蓝字 / 白底小字蓝 |
-| primary_soft / soft_alt / border | `#E6F1FE` / `#CCE3FD` / `#BFDBFE` | 选中行底·导航选中·chip 蓝底 / 更强 tint / 蓝系描边·开关 disabled_on |
-| select_bg | `#E6F1FE` | 表格选中 / 日志选区 / Listbox 选区 |
-| success / warning / danger | `#0E793C` / `#8A4B08` / `#C20E4D`（配 `*_soft` 浅底 `#E8FAF0` / `#FEF3D6` / `#FEE7EF`，`danger_soft_alt #FBD9E5` pressed） | 状态语义（文字安全深色；vivid `#17C964/#F5A524/#F31260` 仅图形） |
-| secondary | `#7828C8` | HeroUI secondary 紫（备用） |
+## 页面
 
-旧键（`ink*` / `accent*` / `cool*` / `success_border` / `warning_border` / `danger_border` 等）全部保留并映射到上面的新值，避免旧引用 `KeyError`；`colors` 共 61 键。
+| 页面 | 内容 |
+| --- | --- |
+| 总览 | 4 项指标、开箱趋势、品质分布、自动开箱/腐蚀/存仓/合成快捷开关、正在管理的账号、最近动态；不设问候语和大标题，指标直接排在顶栏下方 |
+| 账号 | 游戏卡片、地图、交易船槽位、帧率控制、窗口显隐、启动与连接、多开窗口选择、账号详情 |
+| 自动开箱 | 定时开启宝箱、间隔、开箱流程、自动合成类别与品级上限、合成忽略清单、核心链路入口 |
+| 自动腐蚀 | 账号资源监测、触发与间隔、保护清单、分类别品级规则 |
+| 仓库 | 自动存仓、仓库概览、搜索与筛选、物品卡片、物品详情、游戏交易船设置、手动转入 |
+| 地图与门票 | Boss 门票、地图间隔、瘟疫之地自动前往、游戏当前地图、门票门槛编辑器 |
+| 数据统计 | 4 项指标、掉落趋势、品质分布、品质概率、掉落记录、珍品记录、重置确认 |
+| 运行日志 | 实时日志、搜索与筛选、自动滚动、复制、打开日志/诊断目录 |
+| 设置 | 启动与连接、重启保护、设置文件操作、版本更新、支持入口 |
+| 使用说明 | 快速开始、已移除功能说明、核心能力、数据位置、风险提示 |
 
-十档品质色（`GRADE_COLORS` 前景，白底 / 选中蓝底均 ≥4.6:1）：普通 `#52525B`、罕见 `#147A39`、稀有 `#1D4ED8`、传奇 `#B23A0A`、不朽 `#BE123C`、至宝 `#7E22CE`、超凡 `#BE185D`、天界 `#0E7490`、神圣 `#7A5D00`、宇宙 `#3730A3`；对应的 `GRADE_SLOT_COLORS` 软底为 `#F4F4F5 / #F0FDF4 / #EFF6FF / #FFF7ED / #FFF1F2 / #FAF5FF / #FDF2F8 / #ECFEFF / #FFFBEB / #EEF2FF`（`普通 = #F4F4F5` 与卡内软面同值）。
+**不存在「掉落预览 / 观星」页面或导航项。**
 
-## 组件规则摘要
+## 视觉规范
 
-- **顶栏**：`Header.TFrame` 白底；`一键开启` = `Accent.TButton`（实心蓝 `#006FEE`、hover `#005BC4`、pressed `#004493`、focus 淡蓝内环 + 深蓝外环）；`启动游戏` = `Utility.TButton`（白底描边，hover 边 `#BFDBFE`，focus 蓝环）；`GitHub 发布页` / `隐藏游戏窗口` = `Ghost.TButton`（透明底 hover `#F4F4F5`）；`全部关闭` / `退出助手` = `GhostDanger.TButton`（红字 hover `#FEE7EF`）；`♥ 支持` = `Sponsor.TButton`（红字 + 透明 1px 描边承接 focus 蓝环，指向 https://ifdian.net/a/yumizhou）。
-- **导航**：10 项图标 `#52525B`，选中行底 `#E6F1FE` + 左侧 3px `#006FEE` marker + 文字 `#004493` 加粗、图标变蓝；`select_page` 与初次构建两处颜色必须一致；行高/尺寸不动。
-- **卡片**：`card()` 圆角 10px（四角贴图 + 1px 直边条，`box` 为 `tk.Frame` 无 highlight 环，`inside` padding 为原值 +1 以保持外框几何不变）；文案内边距 `(18,16)`（小卡 `(8,8)`/`(10,8)`）；标题下 1px 全宽 `#E4E4E7` 分隔线（总高 10px 不变）；卡片间距 16。kill switch：`card()` 内 `radius = 0` 回退直角 `tk.Frame(highlight)` 路径。
-- **按钮家族**：clam `relief='flat'` 不绘制边框，所有可见描边按钮必须 `relief='solid'`；`style.map` **列表靠前优先**：背景 `disabled → pressed → active`，边框 `disabled → focus → pressed → active`。
-- **表格**：三套 Treeview 表头底 `#F4F4F5` 字 `#52525B` bold；表体白；选中 `#E6F1FE`；`foreground=[]` 必须保留（否则品质 tag 会被选中底的实心色覆盖）。
-- **开关**：`switch_specs` 单源——关 `#D4D4D8`/白、开 `#006FEE`/白、禁用关 `#E4E4E7`+`#F4F4F5`/白、禁用开 `#BFDBFE`/白；派生 9 档缩放图与托盘图随 `switch_specs` 自动生成；`TCheckbutton` focus 态淡蓝底 `#E6F1FE` + 字 `#005BC4`。
-- **输入类**：`TEntry`/`TCombobox`/`TSpinbox` 填充 `#F4F4F5`、1px `#D4D4D8`、focus 边 `#006FEE`、蓝光标、箭头 `#52525B`。
-- **仓库卡（Canvas）**：卡底 `#FFFFFF`、hover `fill=#F4F4F5`（**只改 fill，永不动 outline**）、选中 `fill=#E6F1FE` + 2px `#006FEE` 描边；品质描边混色基准取 `panel` token 的 RGB 通道而非字面 255；占位符 `#A1A1AA`。
-- **日志**：Text 底 `#F4F4F5`、`Cascadia Mono 9`、行距 `spacing1=1 spacing2=3 spacing3=1`、选区 `#E6F1FE`、插入光标 `#006FEE`。
-- **统计页**：tab 未选中 4 行全画布色、选中上 2 行画布色 + 下 2 行主色（128×4 图，下 2 行不可拉伸）；2px 主色下划线由 tab 图与 `padding=(0,8,0,0)` 共同承载（该间距不可动）；「重置数据」按钮 = danger-soft（底 `#FEE7EF`、字 `#C20E4D`、hover/active `#FBD9E5`），位于 `.workbuddy/tools/reset_hook_entry_src.py`，改动后必须重跑 `build_wrapper_entry.py` 重新注入。
-- **页脚**：白底 `#52525B` 9pt，右侧版本号；长短状态串不得与版本号相撞。
+### 色彩
+
+| 语义 | 色值 / 做法 |
+| --- | --- |
+| 画布 | `#05050c` 上叠加粉 `rgba(236,72,153,.3)`、紫 `rgba(99,102,241,.22)`、青 `rgba(34,211,238,.15)` 环境光晕 |
+| 主表面 | 半透明玻璃：白色 3%–7% 叠加在深色上，1px `rgba(255,255,255,.08)` 描边，`backdrop-filter: blur(22px)` |
+| 主操作 | `linear-gradient(135deg, #8b6cff, #5b7cff 54%, #38bdf8)`，白色文字，带紫蓝外发光 |
+| 主文字 / 次文字 / 弱文字 | 约 `#f3f5ff` / 60% 白 / 35% 白 |
+| 成功 / 警告 / 危险 | `#34d399` / `#fbbf24` / `#fb7185`，使用低透明度 soft 底 |
+| 紫 / 蓝 / 青识别色 | `#8b6cff` / `#5b7cff` / `#38bdf8` |
+| 十档品质色 | 普通灰、罕见绿、稀有蓝、传奇橙、不朽红、至宝紫、超凡粉、天界青、神圣金、宇宙靛 |
+
+### 形状与排版
+
+- 应用铺满整个窗口，无外边距、外边框与外圆角；内容卡片 24px，内嵌控件 14–18px；表单/按钮使用 12–14px。
+- 提示 toast 位于窗口底部并水平居中堆叠，避免遮挡右侧操作区。
+- 字体：`Plus Jakarta Sans Variable`（拉丁）+ 系统中文字体；日志 `JetBrains Mono Variable` + 中文字体回退。
+- 标签使用 0.6–0.7rem、字距 0.1–0.17em 的大写/小号文字；大数字使用 tabular 数字和负字距。
+- 卡片通过半透明背景、1px 高光描边、极低对比网格线分层，而非重阴影。
+- 背景使用缓慢漂移的径向光晕与淡网格纹理；支持 `prefers-reduced-motion`。
+
+### 组件
+
+- HeroUI：`Button`、`Switch`、`Input`、`Select`、`ListBox`、`Tabs`、`Modal`、`Dropdown`、`Table`、`Card`、`Spinner`、`Label`。
+- Recharts：开箱/掉落面积图、品质环图。
+- Lucide：导航、状态与操作图标。
+- 复用组件：`GlassCard`、`CardHeader`、`PageHeading`、`IconTile`、`Pill`、`GradeBadge`、`ConfirmModal`、`SettingSwitch`、`NumberInput`、`SelectField`、`ItemRuleModal` 等。
+- 响应式：≥1024px 显示固定侧栏；窄屏使用覆盖式侧栏菜单；内容区独立滚动。
+
+## 桥接与安全
+
+- 服务只监听 `127.0.0.1` 随机端口；启动时生成一次性 token，界面通过 `X-TBH-Token` 请求头（图标通过查询参数）访问 API。静态资源无需 token，但 API 必须校验。
+- 状态读取与配置/控制动作在 Tk 主线程执行；HTTP 请求仅入队并等待结果，避免跨线程操作 Tk。窗口拖动请求由 HTTP 连接线程直接执行 Win32 移动循环，避免长拖动卡住 Tk 主循环。
+- 状态轮询约 1.2 秒一次；图表与列表重渲染由前端完成。
+- 自定义的极小 HTTP/1.0 服务器基于 `socket` 实现。原因：发布包未包含 `http.server` / `socketserver` / `webbrowser` 等标准库模块；宿主只可以使用 EXE 内已有或冻结的纯标准库能力。
+- 页面标题固定为「TBH 助手 · 控制中心」，WebView2 外壳窗口使用同一标题，供宿主定位、托盘恢复与退出时关闭窗口。
+
+## 观星移除
+
+- 新前端没有任何导航项、页面、卡片或组件引用「掉落预览 / 观星」。
+- 宿主 API 不暴露该配置；启动包装器会在 `App` 初始化后强制关闭 `drop_preview_var`、写入 `cfg['showDropPreview']=false` 并删除恢复快照中的键。
+- 旧 Tk 控制层仍保留其兼容代码，但不会显示，也不会被一键开启恢复；托盘入口采用新的托盘实现，不再包含预览项。
 
 ## 维护约束
 
-- 文件顶层只能保留 `main` / `_configure_theme` / `_build_ui` 三个函数（`build_ui_redesign.py` 只注入这三个顶层代码对象）；新增常量/辅助函数必须写在函数体内。
-- **三底契约**：任何非禁用文字色必须同时通过白 `#FFFFFF` / 画布·软面 `#F4F4F5` / 选中蓝 `#E6F1FE` 三底 ≥4.5:1；`#006FEE` 只用于 ≥14pt bold 或图形；小字蓝用 `#005BC4`。
-- **几何冻结**：不改字体字号、grid/pack 的 side/fill/expand/row/column、控件数量与顺序；不做 DPI 感知（不加 `SetProcessDpiAwareness` / `tk scaling`）；不做 9-slice 图像元素（实测会拖慢重绘：启动从 ~6s 变 ~64s）。
-- `card()` 四角贴图的角外色是烘死的画布色 `#F4F4F5`，**`card()` 的父容器必须保持画布色**（`TFrame` / `scrollable_page` inner / `stats_tabs`）；不要把 `card()` 挂到白底或对话框里，否则四角露灰。
-- 改样式后按 `docs/VERSIONS.md` 的流程递增版本并同步 `APP_VERSION`、PE 版本、tag 与 Release。
-- 完整设计规范与体验核查清单留在开发工作区 `.workbuddy/tools/ui_spec_heroui.md`（r1.4）、`ui_ux_addendum_heroui.md`（v1.6）。
+- 只改 `webui/`（前端与宿主）和 `ui_replacement.py` 的 `main` 入口时，构造成本低且不影响原控制器逻辑。
+- 修改核心自动化的截图/映射要同时验证 `webui/host.py` 中的字段读取与动作调用。
+- 打包前先执行 `npm run build`，确保 `webui/dist` 为最新；`webui/shell/TBHWebShell.exe` 与 WebView2 SDK 的两个托管 DLL、`WebView2Loader.dll`、许可证文件也必须存在。外壳源码在 `maintenance/direct-connect/webview_shell/`，运行其中的 `build.ps1` 可重新编译；构建脚本会把 `webui/dist/**`、`host.py` 和 `webui/shell/**` 一起写入 EXE。
+- 不要依赖发布包中不存在的 Python 模块；新增宿主导入前要在 EXE 的 PYZ 中核对。
+- 不要重新显示旧的 Tk 窗口作为主界面；它仅作为隐藏控制层与资源失败时的回退。
+- 版本维护流程见 [VERSIONS.md](VERSIONS.md)；当前新增版本的同步位置还包括 `webui/package.json` 与 `docs/RELEASE-v1.4.3.11.md`。

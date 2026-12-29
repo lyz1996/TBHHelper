@@ -1,6 +1,6 @@
 'use strict';
 
-var SCRIPT_BUILD_TAG = '20261228-build143-compat8';
+var SCRIPT_BUILD_TAG = '20261229-build143-compat10';
 // Frida reports the loaded PE image size for the 1.4.3 GameAssembly.dll.
 var GAME_ASSEMBLY_VERIFIED_SIZE = 120963072;
 var g_gameBuildMetadataVerified = false;
@@ -774,7 +774,10 @@ var E_ADD_CUBE_RESULT_NAMES = {
     23: '该物品只能用于炼金删除', 24: '合成器正在运行', 25: '合成器等级不足'
 };
 
-var BOX_TYPE_NAMES = { 0: '普通宝箱', 1: '首领宝箱', 2: '章节首领宝箱' };
+var BOX_TYPE_NAMES = {
+    0: '普通宝箱', 1: '首领宝箱', 2: '章节首领宝箱',
+    3: '丰饶宝箱', 4: '镀金宝箱', 5: '闪耀裂隙宝箱', 6: '璀璨裂隙宝箱'
+};
 
 var STAGEBOX_AUTO_OPEN = {
     namespace: 'TaskbarHero.UI',
@@ -1025,18 +1028,72 @@ var AUTO_BOSS_STAGE_BRIDGE_CURRENT = {
     returnScene: { rva: 0xa55010, className: 'xi', methodName: 'kxu', argCount: 2 }
 };
 var AUTO_BOSS_TARGETS = {
-    torment: { itemKey: 190004, name: '折磨', stageKey: 4310, difficulty: 3, act: 3, stageNo: 10, stageType: 1 },
-    tormentPlague: { itemKey: 190104, name: '瘟疫折磨', stageKey: 4319, difficulty: 3, act: 3, stageNo: 10, stageType: 3 },
-    hell: { itemKey: 190003, name: '地狱', stageKey: 3310, difficulty: 2, act: 3, stageNo: 10, stageType: 1 },
-    hellPlague: { itemKey: 190103, name: '瘟疫地狱', stageKey: 3319, difficulty: 2, act: 3, stageNo: 10, stageType: 3 },
-    nightmare: { itemKey: 190002, name: '噩梦', stageKey: 2310, difficulty: 1, act: 3, stageNo: 10, stageType: 1 },
-    nightmarePlague: { itemKey: 190102, name: '瘟疫噩梦', stageKey: 2319, difficulty: 1, act: 3, stageNo: 10, stageType: 3 },
-    normal: { itemKey: 190001, name: '普通', stageKey: 1310, difficulty: 0, act: 3, stageNo: 10, stageType: 1 }
+    radiantRift90: { key: 'radiantRift90', group: 'radiantRift', boxType: 6, boxPrefix: '', itemKey: 192590, itemKeys: [192590], name: '璀璨裂隙 · 90级', stageKey: 302190, level: 90, act: 3, stageNo: 12, stageType: 8 },
+    radiantRift80: { key: 'radiantRift80', group: 'radiantRift', boxType: 6, boxPrefix: '', itemKey: 192580, itemKeys: [192580], name: '璀璨裂隙 · 80级', stageKey: 302180, level: 80, act: 3, stageNo: 12, stageType: 8 },
+    radiantRift65: { key: 'radiantRift65', group: 'radiantRift', boxType: 6, boxPrefix: '', itemKey: 192565, itemKeys: [192565], name: '璀璨裂隙 · 65级', stageKey: 302165, level: 65, act: 3, stageNo: 12, stageType: 8 },
+    radiantRift50: { key: 'radiantRift50', group: 'radiantRift', boxType: 6, boxPrefix: '', itemKey: 192550, itemKeys: [192550], name: '璀璨裂隙 · 50级', stageKey: 302150, level: 50, act: 3, stageNo: 12, stageType: 8 },
+    radiantRift40: { key: 'radiantRift40', group: 'radiantRift', boxType: 6, boxPrefix: '', itemKey: 192540, itemKeys: [192540], name: '璀璨裂隙 · 40级', stageKey: 302140, level: 40, act: 3, stageNo: 12, stageType: 8 },
+    shiningRift90: { key: 'shiningRift90', group: 'shiningRift', boxType: 5, boxPrefix: '', itemKey: 192090, itemKeys: [192090], name: '闪耀裂隙 · 90级', stageKey: 301190, level: 90, act: 3, stageNo: 11, stageType: 5 },
+    shiningRift80: { key: 'shiningRift80', group: 'shiningRift', boxType: 5, boxPrefix: '', itemKey: 192080, itemKeys: [192080], name: '闪耀裂隙 · 80级', stageKey: 301180, level: 80, act: 3, stageNo: 11, stageType: 5 },
+    shiningRift65: { key: 'shiningRift65', group: 'shiningRift', boxType: 5, boxPrefix: '', itemKey: 192065, itemKeys: [192065], name: '闪耀裂隙 · 65级', stageKey: 301165, level: 65, act: 3, stageNo: 11, stageType: 5 },
+    shiningRift50: { key: 'shiningRift50', group: 'shiningRift', boxType: 5, boxPrefix: '', itemKey: 192050, itemKeys: [192050], name: '闪耀裂隙 · 50级', stageKey: 301150, level: 50, act: 3, stageNo: 11, stageType: 5 },
+    shiningRift40: { key: 'shiningRift40', group: 'shiningRift', boxType: 5, boxPrefix: '', itemKey: 192040, itemKeys: [192040], name: '闪耀裂隙 · 40级', stageKey: 301140, level: 40, act: 3, stageNo: 11, stageType: 5 },
+    materialTorment: { key: 'materialTorment', group: 'material', dungeonType: 0, dungeonDifficulty: 4, openStageKey: 3310, boxType: 3, boxPrefix: '960', itemKey: 191204, itemKeys: [191204, 195204], name: '丰饶 · 折磨', stageKey: 401143, stageKeysByTier: [401141, 401142, 401143], difficulty: 3, act: 3, stageNo: 13, stageType: 6 },
+    materialHell: { key: 'materialHell', group: 'material', dungeonType: 0, dungeonDifficulty: 3, openStageKey: 2310, boxType: 3, boxPrefix: '960', itemKey: 191203, itemKeys: [191203, 195203], name: '丰饶 · 地狱', stageKey: 401133, stageKeysByTier: [401131, 401132, 401133], difficulty: 2, act: 3, stageNo: 13, stageType: 6 },
+    materialNightmare: { key: 'materialNightmare', group: 'material', dungeonType: 0, dungeonDifficulty: 2, openStageKey: 1310, boxType: 3, boxPrefix: '960', itemKey: 191202, itemKeys: [191202, 195202], name: '丰饶 · 噩梦', stageKey: 401123, stageKeysByTier: [401121, 401122, 401123], difficulty: 1, act: 3, stageNo: 13, stageType: 6 },
+    materialNormal: { key: 'materialNormal', group: 'material', dungeonType: 0, dungeonDifficulty: 1, openStageKey: 1110, boxType: 3, boxPrefix: '960', itemKey: 191201, itemKeys: [191201, 195201], name: '丰饶 · 普通', stageKey: 401113, stageKeysByTier: [401111, 401112, 401113], difficulty: 0, act: 3, stageNo: 13, stageType: 6 },
+    goldTorment: { key: 'goldTorment', group: 'gold', dungeonType: 1, dungeonDifficulty: 4, openStageKey: 3310, boxType: 4, boxPrefix: '961', itemKey: 191304, itemKeys: [191304, 195304], name: '镀金 · 折磨', stageKey: 402143, stageKeysByTier: [402141, 402142, 402143], difficulty: 3, act: 3, stageNo: 14, stageType: 7 },
+    goldHell: { key: 'goldHell', group: 'gold', dungeonType: 1, dungeonDifficulty: 3, openStageKey: 2310, boxType: 4, boxPrefix: '961', itemKey: 191303, itemKeys: [191303, 195303], name: '镀金 · 地狱', stageKey: 402133, stageKeysByTier: [402131, 402132, 402133], difficulty: 2, act: 3, stageNo: 14, stageType: 7 },
+    goldNightmare: { key: 'goldNightmare', group: 'gold', dungeonType: 1, dungeonDifficulty: 2, openStageKey: 1310, boxType: 4, boxPrefix: '961', itemKey: 191302, itemKeys: [191302, 195302], name: '镀金 · 噩梦', stageKey: 402123, stageKeysByTier: [402121, 402122, 402123], difficulty: 1, act: 3, stageNo: 14, stageType: 7 },
+    goldNormal: { key: 'goldNormal', group: 'gold', dungeonType: 1, dungeonDifficulty: 1, openStageKey: 1110, boxType: 4, boxPrefix: '961', itemKey: 191301, itemKeys: [191301, 195301], name: '镀金 · 普通', stageKey: 402113, stageKeysByTier: [402111, 402112, 402113], difficulty: 0, act: 3, stageNo: 14, stageType: 7 },
+    torment: { key: 'torment', group: 'boss', boxType: 2, boxPrefix: '93', itemKey: 190004, itemKeys: [190004, 195004], name: '折磨', stageKey: 4310, difficulty: 3, act: 3, stageNo: 10, stageType: 1 },
+    tormentPlague: { key: 'tormentPlague', group: 'boss', boxType: 2, boxPrefix: '93', itemKey: 190104, itemKeys: [190104, 195104], name: '瘟疫折磨', stageKey: 4319, difficulty: 3, act: 3, stageNo: 10, stageType: 3 },
+    hell: { key: 'hell', group: 'boss', boxType: 2, boxPrefix: '93', itemKey: 190003, itemKeys: [190003, 195003], name: '地狱', stageKey: 3310, difficulty: 2, act: 3, stageNo: 10, stageType: 1 },
+    hellPlague: { key: 'hellPlague', group: 'boss', boxType: 2, boxPrefix: '93', itemKey: 190103, itemKeys: [190103, 195103], name: '瘟疫地狱', stageKey: 3319, difficulty: 2, act: 3, stageNo: 10, stageType: 3 },
+    nightmare: { key: 'nightmare', group: 'boss', boxType: 2, boxPrefix: '93', itemKey: 190002, itemKeys: [190002, 195002], name: '噩梦', stageKey: 2310, difficulty: 1, act: 3, stageNo: 10, stageType: 1 },
+    nightmarePlague: { key: 'nightmarePlague', group: 'boss', boxType: 2, boxPrefix: '93', itemKey: 190102, itemKeys: [190102, 195102], name: '瘟疫噩梦', stageKey: 2319, difficulty: 1, act: 3, stageNo: 10, stageType: 3 },
+    normal: { key: 'normal', group: 'boss', boxType: 2, boxPrefix: '93', itemKey: 190001, itemKeys: [190001, 195001], name: '普通', stageKey: 1310, difficulty: 0, act: 3, stageNo: 10, stageType: 1 }
 };
-var AUTO_BOSS_TARGET_PRIORITY = [
+var AUTO_BOSS_LEGACY_KEYS = [
     'torment', 'tormentPlague', 'hell', 'hellPlague',
     'nightmare', 'nightmarePlague', 'normal'
 ];
+var AUTO_BOSS_TARGET_PRIORITY = [
+    'radiantRift90', 'radiantRift80', 'radiantRift65', 'radiantRift50', 'radiantRift40',
+    'shiningRift90', 'shiningRift80', 'shiningRift65', 'shiningRift50', 'shiningRift40',
+    'materialTorment', 'materialHell', 'materialNightmare', 'materialNormal',
+    'goldTorment', 'goldHell', 'goldNightmare', 'goldNormal',
+    'torment', 'tormentPlague', 'hell', 'hellPlague',
+    'nightmare', 'nightmarePlague', 'normal'
+];
+var EXTRA_DUNGEON_BLOCK_BOX_COUNT = 20;
+var g_materialDungeonTier = 0;
+var g_goldDungeonTier = 0;
+function autoBossTargetBoxType(target) {
+    return target && target.boxType != null ? (target.boxType | 0) : 2;
+}
+function autoBossTargetDisplayName(target) {
+    if (!target) return '当前关卡';
+    if (target.displayName) return target.displayName;
+    if (!target.group || target.group === 'boss') return target.name + ' 3-10';
+    return target.name;
+}
+function autoBossTargetWaitTimeoutMs(target) {
+    if (!target || !target.group || target.group === 'boss') return g_bossWaitTimeoutMs;
+    return Math.max(g_bossWaitTimeoutMs, 65000);
+}
+function autoBossTargetItemKeys(target) {
+    if (!target) return [];
+    if (Array.isArray(target.itemKeys) && target.itemKeys.length) return target.itemKeys;
+    return target.itemKey ? [target.itemKey] : [];
+}
+function autoBossSoulStoneKeyMatches(actualKeyText, target) {
+    var targetKeys = autoBossTargetItemKeys(target);
+    var actualKeys = String(actualKeyText == null ? '' : actualKeyText).match(/\d+/g) || [];
+    return actualKeys.some(function (value) {
+        return targetKeys.indexOf(parseInt(value, 10)) >= 0;
+    });
+}
 var ACT_BOSS_BOX_PREFIX = '93';
 var STASH_PAGE_SIZE = 49;
 var STASH_PAGE_COUNT = 7;
@@ -3319,7 +3376,7 @@ function callStageBoxAutoOpen(item) {
     g_boxNativeInstances = instances.slice(0);
     if (nativeBoxOpenBusy()) return 0;
     if (g_autoBossEnabled && g_bossState === 'waitingBox') {
-        observeAutoBossBox(null, serializedActBossBoxSnapshot(before));
+        observeAutoBossBox(null, serializedActBossBoxSnapshot(before, autoBossTargetBoxType(g_bossTarget)));
     }
     var candidates = [];
     for (var i = 0; i < instances.length; i++) {
@@ -3340,9 +3397,10 @@ function callStageBoxAutoOpen(item) {
             boxLog('调用一个开箱实例失败：' + chineseError(e));
         }
     }
+    var boxOpenPriority = { 3: 0, 4: 1, 5: 2, 6: 3, 2: 4, 1: 5, 0: 6 };
     candidates.sort(function (a, b) {
-        var aPriority = a.type >= 0 && a.type <= 2 ? a.type : 99;
-        var bPriority = b.type >= 0 && b.type <= 2 ? b.type : 99;
+        var aPriority = Object.prototype.hasOwnProperty.call(boxOpenPriority, a.type) ? boxOpenPriority[a.type] : 99;
+        var bPriority = Object.prototype.hasOwnProperty.call(boxOpenPriority, b.type) ? boxOpenPriority[b.type] : 99;
         return aPriority - bPriority;
     });
     if (candidates.length > 0) {
@@ -3533,7 +3591,8 @@ function resolveBoxQueueBridge143() {
 
 function scanBoxSnapshot143() {
     var empty = {
-        total: 0, quantities: [0, 0, 0], plagueQuantities: [0, 0, 0], eventQuantities: [0, 0, 0],
+        total: 0, quantities: [0, 0, 0, 0, 0, 0, 0],
+        plagueQuantities: [0, 0, 0, 0, 0, 0, 0], eventQuantities: [0, 0, 0, 0, 0, 0, 0],
         types: [], entries: []
     };
     var bridge = resolveBoxQueueBridge143();
@@ -3548,7 +3607,7 @@ function scanBoxSnapshot143() {
     var entriesRaw = dict.add(dictFields._entries).readPointer();
     if (count < 0 || count > 64 || isObviouslyInvalidPtr(entriesRaw)) return empty;
     var bf = bridge.boxInfo.fields;
-    var quantities = [0, 0, 0];
+    var quantities = [0, 0, 0, 0, 0, 0, 0];
     var types = [];
     var entries = [];
     var total = 0;
@@ -3574,7 +3633,10 @@ function scanBoxSnapshot143() {
                 isGet: bf.isGet != null ? bd.add(bf.isGet).readU8() : 0,
                 quantity: 1
             });
-            if (boxType >= 0 && boxType < quantities.length) quantities[boxType]++;
+            if (boxType >= 0) {
+                while (quantities.length <= boxType) quantities.push(0);
+                quantities[boxType]++;
+            }
             total++;
         }
     }
@@ -3615,7 +3677,8 @@ function scanBoxSnapshot() {
     } catch (e) {
         g_lastBoxOpenResult = 'box scan failed: ' + e;
         return {
-            total: 0, quantities: [0, 0, 0], plagueQuantities: [0, 0, 0], eventQuantities: [0, 0, 0],
+            total: 0, quantities: [0, 0, 0, 0, 0, 0, 0],
+            plagueQuantities: [0, 0, 0, 0, 0, 0, 0], eventQuantities: [0, 0, 0, 0, 0, 0, 0],
             types: [], entries: []
         };
     }
@@ -3685,7 +3748,7 @@ function intPointerDictionaryRows(dictionary, limit) {
 }
 
 function scanCurrentBoxSnapshot() {
-    var snapshot = {total:0, quantities:[0,0,0], plagueQuantities:[0,0,0], eventQuantities:[0,0,0], types:[], entries:[]};
+    var snapshot = {total:0, quantities:[0,0,0,0,0,0,0], plagueQuantities:[0,0,0,0,0,0,0], eventQuantities:[0,0,0,0,0,0,0], types:[], entries:[]};
     requireCurrentGameBuild();
     var k = findClassByEnumeratedName('', 'vq');
     if (isBadPtr(k)) return snapshot;
@@ -3697,7 +3760,7 @@ function scanCurrentBoxSnapshot() {
     intPointerDictionaryRows(storage.readPointer(), 16).forEach(function(content) {
         if (content.key < 0 || content.key > 2) return;
         intPointerDictionaryRows(content.value, 16).forEach(function(type) {
-            if (type.key < 0 || type.key > 2 || isBadPtr(type.value)) return;
+            if (type.key < 0 || type.key > 6 || isBadPtr(type.value)) return;
             var entries = type.value.add(0x18).readPointer(), count = type.value.add(0x20).readS32();
             if (isBadPtr(entries) || count < 0 || count > 100000) return;
             var capacity = entries.add(0x18).readS32();
@@ -3708,13 +3771,14 @@ function scanCurrentBoxSnapshot() {
                 var uid = readU64Text(entry.add(8)), quantity = entry.add(0x10).readS32(), itemKey = entry.add(0x14).readS32();
                 if (!uid || uid === '0' || quantity <= 0 || quantity > 100000) continue;
                 var counts = content.key === 2 ? snapshot.eventQuantities : (content.key === 1 ? snapshot.plagueQuantities : snapshot.quantities);
+                while (counts.length <= type.key) counts.push(0);
                 counts[type.key] += quantity; snapshot.total += quantity;
-                snapshot.entries.push({type:type.key,contentType:content.key,name:BOX_TYPE_NAMES[type.key],uniqueId:uid,quantity:quantity,boxItemKey:itemKey});
+                snapshot.entries.push({type:type.key,contentType:content.key,name:BOX_TYPE_NAMES[type.key] || '未知宝箱',uniqueId:uid,quantity:quantity,boxItemKey:itemKey});
             }
         });
     });
-    for (var content = 0; content < 3; content++) for (var type = 0; type < 3; type++)
-        snapshot.types.push({type:type,contentType:content,name:BOX_TYPE_NAMES[type],quantity:boxQuantity(snapshot,type,content)});
+    for (var content = 0; content < 3; content++) for (var type = 0; type < 7; type++)
+        snapshot.types.push({type:type,contentType:content,name:BOX_TYPE_NAMES[type] || '未知宝箱',quantity:boxQuantity(snapshot,type,content)});
     return snapshot;
 }
 
@@ -5015,7 +5079,7 @@ function runAutoBoxOpen(reason) {
     }
     var snapshot = scanBoxSnapshot();
     if (g_autoBossEnabled && g_bossState === 'waitingBox') {
-        observeAutoBossBox(null, serializedActBossBoxSnapshot(snapshot));
+        observeAutoBossBox(null, serializedActBossBoxSnapshot(snapshot, autoBossTargetBoxType(g_bossTarget)));
     }
     var count = snapshot.total;
     g_lastBoxCount = snapshot.total;
@@ -6969,8 +7033,104 @@ function resolveMethodInfoFromRvas(rvas, className, methodName, argCount) {
     return null;
 }
 
+function resolveMethodByNameAndArgCount(klassPtr, methodName, argCount, returnType, paramTypes) {
+    if (isBadPtr(klassPtr)) return null;
+    var iter = Memory.alloc(PTR);
+    iter.writePointer(ptr(0));
+    var matches = [];
+    while (true) {
+        var mi = il2cpp.classGetMethods(klassPtr, iter);
+        if (isBadPtr(mi)) break;
+        if (cstr(il2cpp.methodGetName(mi)) !== methodName) continue;
+        if (il2cpp.methodGetParamCount(mi) !== argCount) continue;
+        if (returnType && cstr(il2cpp.typeGetName(il2cpp.methodGetReturnType(mi))) !== returnType) continue;
+        if (paramTypes && !paramTypes.every(function (expected, idx) {
+            return cstr(il2cpp.typeGetName(il2cpp.methodGetParam(mi, idx))) === expected;
+        })) continue;
+        var fp = methodPtr(mi);
+        if (!isBadPtr(fp)) matches.push({ mi: mi, ptr: fp, rva: fp.sub(B).toInt32() });
+    }
+    return matches.length ? matches[0] : null;
+}
+
+function findStageManagerSingleton143() {
+    var info = classInfo('TaskbarHero', 'StageManager');
+    if (isBadPtr(info.klass)) return ptr(0);
+    var singleton = findStaticSingleton(info.klass, 'TaskbarHero.StageManager');
+    if (!isBadPtr(singleton)) return singleton;
+    var rows = findObjectsOfType(info.klass);
+    return rows.length && !isBadPtr(rows[0]) ? rows[0] : ptr(0);
+}
+
 function resolveAutoBossStageBridge() {
     if (g_autoBossStageBridgeResolved) return g_autoBossStageBridgeResolved;
+    var bridge143 = stageBridge143();
+    if (bridge143 && !isBadPtr(bridge143.manager)) {
+        var manager = bridge143.manager;
+        var nde = resolveMethodByNameAndArgCount(manager, 'nde', 1, 'zt.StageCache', ['System.Int32']);
+        var nds = resolveMethodByNameAndArgCount(manager, 'nds', 1, 'TaskbarHero.EStageEnterResultType', ['zt.StageCache']);
+        var ndt = resolveMethodByNameAndArgCount(manager, 'ndt', 1, 'TaskbarHero.EStageEnterResultType', ['zt.StageCache']);
+        var ndu = resolveMethodByNameAndArgCount(manager, 'ndu', 2, 'System.Void', ['zt.StageCache', 'System.Action<System.Boolean>']);
+        var nek = resolveMethodByNameAndArgCount(manager, 'nek', 1, 'System.Void', ['System.Int32']);
+        var mza = resolveMethodByNameAndArgCount(manager, 'mza', 2, 'System.Boolean', ['System.Int32', 'TaskbarHero.UI.EToastType']);
+        if (!mza) mza = resolveMethodByNameAndArgCount(manager, 'mza', 2, 'System.Boolean', null);
+        var myk = resolveMethodByNameAndArgCount(manager, 'myk', 0, 'System.Int32', []);
+        var myl = resolveMethodByNameAndArgCount(manager, 'myl', 0, 'System.Int32', []);
+        var smInfo = classInfo('TaskbarHero', 'StageManager');
+        var koj = !isBadPtr(smInfo.klass) ? resolveMethodByNameAndArgCount(smInfo.klass, 'koj', 0, 'System.Boolean', []) : null;
+        var kok = !isBadPtr(smInfo.klass) ? resolveMethodByNameAndArgCount(smInfo.klass, 'kok', 0, 'System.Boolean', []) : null;
+        if (!nds || !ndt || !ndu) {
+            throw new Error('1.4.3 关卡入口方法 (zt.zn.nds/ndt/ndu) 未就绪');
+        }
+        var cache143 = nde ? {
+            derived: false,
+            mi: nde.mi,
+            ptr: nde.ptr,
+            rva: nde.rva,
+            fn: new NativeFunction(nde.ptr, 'pointer', ['int', 'pointer'])
+        } : {
+            derived: true,
+            mi: ptr(0),
+            ptr: ptr(0),
+            rva: 0,
+            fn: function (stageKey) { return stageCacheByKeyFromLoadedList(stageKey); }
+        };
+        nds.fn = new NativeFunction(nds.ptr, 'int', ['pointer', 'pointer']);
+        ndt.fn = new NativeFunction(ndt.ptr, 'int', ['pointer', 'pointer']);
+        ndu.fn = new NativeFunction(ndu.ptr, 'void', ['pointer', 'pointer', 'pointer']);
+        var returnScene143 = nek ? {
+            mi: nek.mi,
+            ptr: nek.ptr,
+            rva: nek.rva,
+            fn: (function (nativeNek) {
+                return function (stageKey, _unused, mi) {
+                    return nativeNek(stageKey | 0, mi);
+                };
+            })(new NativeFunction(nek.ptr, 'void', ['int', 'pointer']))
+        } : null;
+        if (mza) mza.fn = new NativeFunction(mza.ptr, 'uint8', ['int', 'int', 'pointer']);
+        if (myk) myk.fn = new NativeFunction(myk.ptr, 'int', ['pointer']);
+        if (myl) myl.fn = new NativeFunction(myl.ptr, 'int', ['pointer']);
+        if (koj) koj.fn = new NativeFunction(koj.ptr, 'uint8', ['pointer', 'pointer']);
+        if (kok) kok.fn = new NativeFunction(kok.ptr, 'uint8', ['pointer', 'pointer']);
+        g_autoBossStageBridgeResolved = {
+            current: true,
+            version143: true,
+            managerClass: manager,
+            cacheByKey: cache143,
+            validateEnter: nds,
+            enterStage: ndu,
+            enterScene: null,
+            returnScene: returnScene143,
+            validatePlague: ndt,
+            enterExtraDungeon: mza,
+            shiningRiftKey: myk,
+            radiantRiftKey: myl,
+            enterShiningRift: koj,
+            enterRadiantRift: kok
+        };
+        return g_autoBossStageBridgeResolved;
+    }
     if (synthesisBridgeProfile() === SYNTHESIS_BRIDGE_CURRENT) {
         var currentCache = {derived:true, mi:ptr(0), ptr:ptr(0), rva:0,
             fn:function (stageKey) { return stageCacheByKeyFromLoadedList(stageKey); }};
@@ -7087,8 +7247,13 @@ function fridaCurrentCombatState() {
 
 function fridaStageName(stage) {
     if (!stage) return '';
+    var diffNames = { 0: '普通', 1: '噩梦', 2: '地狱', 3: '折磨' };
     if (stage.stageType === 2) return '瘟疫之地 ' + ({1:'噩梦',2:'地狱',3:'折磨'}[stage.difficulty] || '') + ' ' + stage.stageNo + ' 层';
     if (stage.stageType === 4) return '南瓜灯峡谷';
+    if (stage.stageType === 5) return '闪耀裂隙 ' + (stage.level || (stage.stageKey % 100)) + '级';
+    if (stage.stageType === 6) return '丰饶副本 ' + (diffNames[stage.difficulty] || '') + ' ' + (stage.stageKey % 10) + '阶段';
+    if (stage.stageType === 7) return '镀金副本 ' + (diffNames[stage.difficulty] || '') + ' ' + (stage.stageKey % 10) + '阶段';
+    if (stage.stageType === 8) return '璀璨裂隙 ' + (stage.level || (stage.stageKey % 100)) + '级';
     return '关卡 ' + stage.act + '-' + stage.stageNo;
 }
 
@@ -7134,27 +7299,48 @@ function fridaInventoryRowsSnapshot() {
 function fridaTicketInventorySnapshot() {
     scanInventory();
     var totals = {};
+    var knownTickets = {
+        190001: '灵魂石（普通）', 195001: '灵魂石（普通）',
+        190002: '灵魂石（噩梦）', 195002: '灵魂石（噩梦）',
+        190003: '灵魂石（地狱）', 195003: '灵魂石（地狱）',
+        190004: '灵魂石（折磨）', 195004: '灵魂石（折磨）',
+        190102: '污染灵魂石（噩梦）', 195102: '污染灵魂石（噩梦）',
+        190103: '污染灵魂石（地狱）', 195103: '污染灵魂石（地狱）',
+        190104: '污染灵魂石（折磨）', 195104: '污染灵魂石（折磨）',
+        191201: '丰饶灵魂石（普通）', 195201: '丰饶灵魂石（普通）',
+        191202: '丰饶灵魂石（噩梦）', 195202: '丰饶灵魂石（噩梦）',
+        191203: '丰饶灵魂石（地狱）', 195203: '丰饶灵魂石（地狱）',
+        191204: '丰饶灵魂石（折磨）', 195204: '丰饶灵魂石（折磨）',
+        191301: '镀金灵魂石（普通）', 195301: '镀金灵魂石（普通）',
+        191302: '镀金灵魂石（噩梦）', 195302: '镀金灵魂石（噩梦）',
+        191303: '镀金灵魂石（地狱）', 195303: '镀金灵魂石（地狱）',
+        191304: '镀金灵魂石（折磨）', 195304: '镀金灵魂石（折磨）',
+        192040: '闪耀裂隙门票（40级）', 192050: '闪耀裂隙门票（50级）',
+        192065: '闪耀裂隙门票（65级）', 192080: '闪耀裂隙门票（80级）',
+        192090: '闪耀裂隙门票（90级）',
+        192540: '璀璨裂隙门票（40级）', 192550: '璀璨裂隙门票（50级）',
+        192565: '璀璨裂隙门票（65级）', 192580: '璀璨裂隙门票（80级）',
+        192590: '璀璨裂隙门票（90级）',
+        170101: '杰克的入场券（噩梦）', 170102: '杰克的入场券（地狱）', 170103: '杰克的入场券（折磨）'
+    };
+    var canonicalId = {
+        195001: 190001, 195002: 190002, 195003: 190003, 195004: 190004,
+        195102: 190102, 195103: 190103, 195104: 190104,
+        195201: 191201, 195202: 191202, 195203: 191203, 195204: 191204,
+        195301: 191301, 195302: 191302, 195303: 191303, 195304: 191304
+    };
     (g_lastPlacedRows || []).forEach(function (row) {
         var id = Number(row.itemKey) || 0;
-        var soulstone = id >= 190001 && id <= 190004;
-        var contaminated = id >= 190102 && id <= 190104;
-        var jack = id >= 170101 && id <= 170103;
-        if (!soulstone && !contaminated && !jack) return;
+        if (!Object.prototype.hasOwnProperty.call(knownTickets, id)) return;
         if (row.locked || row.serverPending || row.deletedInServer) return;
+        var mergedId = canonicalId[id] || id;
         var count = (row.sources || []).reduce(function (sum, source) {
             return sum + Math.max(0, Number(source.quantity) || 0);
         }, 0);
-        totals[id] = (totals[id] || 0) + count;
+        totals[mergedId] = (totals[mergedId] || 0) + count;
     });
-    var names = {
-        190001: 'Soulstone - Normal', 190002: 'Soulstone - Nightmare',
-        190003: 'Soulstone - Hell', 190004: 'Soulstone - Torment',
-        190102: 'Contaminated Soulstone - Nightmare', 190103: 'Contaminated Soulstone - Hell',
-        190104: 'Contaminated Soulstone - Torment',
-        170101: '杰克的入场券（噩梦）', 170102: '杰克的入场券（地狱）', 170103: '杰克的入场券（折磨）'
-    };
     var items = Object.keys(totals).map(function (key) {
-        return {item_id:Number(key), name:names[key] || ('Item ' + key), count:totals[key], grade:-1};
+        return {item_id:Number(key), name:knownTickets[key] || ('Item ' + key), count:totals[key], grade:-1};
     });
     return JSON.stringify({status:'SUCCESS', items:items});
 }
@@ -7375,7 +7561,7 @@ function routeFridaToPlague(stageNo, expectedStageKey) {
     var current = currentAutoBossStage();
     if (!current) return 'STAGE_UNKNOWN';
     if (expectedStageKey && current.stageKey !== (parseInt(expectedStageKey, 10) || 0)) return 'STAGE_CHANGED';
-    if (current.stageType === 1 || current.stageType === 3 || current.stageType === 4 ||
+    if (currentStageIsBossOrPumpkin(current) ||
             g_bossReturnContext || g_eventDungeonContext || g_bossState === 'waitingBox') return 'PRIORITY_ACTIVE';
     if (fridaCurrentCombatState() === true) return 'IN_COMBAT';
     var validation = target.bridge.validatePlague.fn(target.cache, target.bridge.validatePlague.mi) | 0;
@@ -7896,10 +8082,11 @@ function processPlagueDropStageSwitch(item) {
 
 function currentStageIsBossOrPumpkin(stage) {
     if (!stage) return false;
-    // Every difficulty's 3-10 is a boss stage, including the polluted command
-    // room variant. Use the actual act/stage identity instead of assuming a
-    // particular stageType enum; Pumpkin Valley is a separate event stage.
-    return (stage.act === 3 && stage.stageNo === 10) || stage.stageType === 4;
+    // Protect Boss (1/3), Event (4), Shining/Radiant Rifts (5/8), and
+    // Material/Gold Dungeons (6/7) from accidental map switching or re-entry.
+    return (stage.act === 3 && stage.stageNo === 10) ||
+        stage.stageType === 1 || stage.stageType === 3 || stage.stageType === 4 ||
+        stage.stageType === 5 || stage.stageType === 6 || stage.stageType === 7 || stage.stageType === 8;
 }
 
 function autoPlagueTicketHasPriority(rows) {
@@ -8873,14 +9060,31 @@ function rememberAutoBossReturnStage(target) {
         return;
     }
     var stageBridge = resolveAutoBossStageBridge();
-    var owner = stageBridge.current ? findClassByEnumeratedName('', 'xi') :
-        il2cpp.methodGetClass(stageBridge.cacheByKey.mi);
-    if (isBadPtr(owner)) throw new Error('关卡管理器类型未找到');
-    var fields = runtimeClassFields(owner).fields;
-    // Current xi stores the last normal stage key in bizo at 0xa4;
-    // bizo is a stage-index dictionary at 0x48, not a stage-key field.
-    if (fields.bizo !== 0xa4) throw new Error('最后普通关卡字段版本校验失败');
-    var fallbackKey = il2cpp.classGetStaticFieldData(owner).add(fields.bizo).readS32();
+    var fallbackKey = 0;
+    if (stageBridge.version143) {
+        try {
+            var mgrFields = runtimeClassFields(stageBridge.managerClass).fields;
+            var mgrStatic = il2cpp.classGetStaticFieldData(stageBridge.managerClass);
+            if (!isBadPtr(mgrStatic)) {
+                if (mgrFields.bxed != null) fallbackKey = mgrStatic.add(mgrFields.bxed).readS32();
+                if (!(fallbackKey > 0) && mgrFields.bxee != null) fallbackKey = mgrStatic.add(mgrFields.bxee).readS32();
+            }
+        } catch (fallbackReadError) {}
+        if (!(fallbackKey > 0)) {
+            var prevNormal143 = savedPreviousNormalStageInfo();
+            if (prevNormal143) fallbackKey = prevNormal143.stageKey;
+        }
+        if (!(fallbackKey > 0) && origin.stageType === 0) fallbackKey = origin.stageKey;
+    } else {
+        var owner = stageBridge.current ? findClassByEnumeratedName('', 'xi') :
+            il2cpp.methodGetClass(stageBridge.cacheByKey.mi);
+        if (isBadPtr(owner)) throw new Error('关卡管理器类型未找到');
+        var fields = runtimeClassFields(owner).fields;
+        // Current xi stores the last normal stage key in bizo at 0xa4;
+        // bizo is a stage-index dictionary at 0x48, not a stage-key field.
+        if (fields.bizo !== 0xa4) throw new Error('最后普通关卡字段版本校验失败');
+        fallbackKey = il2cpp.classGetStaticFieldData(owner).add(fields.bizo).readS32();
+    }
     var fallbackCache = stageBridge.cacheByKey.fn(fallbackKey, stageBridge.cacheByKey.mi);
     var fallbackStage = readAutoBossStageInfo(fallbackCache);
     if (!fallbackStage || fallbackStage.stageType !== 0 || fallbackStage.stageKey !== fallbackKey) {
@@ -9041,6 +9245,69 @@ function processAutoBossReturnQueueItem() {
 }
 
 function nativeAutoBossEntryCallback(bridge) {
+    if (bridge && bridge.version143) {
+        if (g_bossEntryCallback && g_bossEntryCallback.version143 && !isBadPtr(g_bossEntryCallback.pointer)) {
+            return g_bossEntryCallback.pointer;
+        }
+        // Game 1.4.3 StageNode.jtd constructs Action<bool> bound to StageNode.<>c.jst(bool)
+        // and caches it on StageNode.<>c.<>9__22_3 (target = <>9).
+        var stageNodeClass143 = findClassByEnumeratedName('TaskbarHero', 'StageNode');
+        if (isBadPtr(stageNodeClass143)) throw new Error('找不到 1.4.3 StageNode 回调类型');
+        var nestedApi = api('il2cpp_class_get_nested_types', 'pointer', ['pointer', 'pointer']);
+        var nestedIter = Memory.alloc(PTR);
+        nestedIter.writePointer(ptr(0));
+        var closureClass = ptr(0);
+        for (var ni = 0; ni < 32; ni++) {
+            var nested = nestedApi(stageNodeClass143, nestedIter);
+            if (isBadPtr(nested)) break;
+            if (cstr(il2cpp.classGetName(nested)) === '<>c') {
+                closureClass = nested;
+                break;
+            }
+        }
+        if (isBadPtr(closureClass)) throw new Error('找不到 1.4.3 StageNode.<>c 回调闭包');
+        api('il2cpp_runtime_class_init', 'void', ['pointer'])(closureClass);
+        var closureInfo = runtimeClassFields(closureClass);
+        var closureStatic = il2cpp.classGetStaticFieldData(closureClass);
+        if (isBadPtr(closureStatic) || closureInfo.fields['<>9'] == null) {
+            throw new Error('1.4.3 StageNode.<>c 静态字段未就绪');
+        }
+        var targetObj = closureStatic.add(closureInfo.fields['<>9']).readPointer();
+        if (isBadPtr(targetObj)) throw new Error('1.4.3 StageNode.<>c.<>9 实例为空');
+        var cacheFieldName = closureInfo.fields['<>9__22_3'] != null ? '<>9__22_3' :
+            (closureInfo.fields['<>9__22_2'] != null ? '<>9__22_2' : '');
+        var method143 = resolveMethodByNameAndArgCount(closureClass, 'jst', 1, 'System.Void', ['System.Boolean']);
+        if (!method143) method143 = resolveMethodByNameAndArgCount(closureClass, 'jsr', 1, 'System.Void', ['System.Boolean']);
+        if (!method143) throw new Error('1.4.3 StageNode.<>c.jst 回调方法未找到');
+        if (cacheFieldName) {
+            var cached143 = closureStatic.add(closureInfo.fields[cacheFieldName]).readPointer();
+            if (!isBadPtr(cached143) &&
+                    sameNativePointer(cached143.add(0x20).readPointer(), targetObj) &&
+                    sameNativePointer(cached143.add(0x28).readPointer(), method143.mi)) {
+                g_bossEntryCallback = { version143: true, pointer: cached143 };
+                return cached143;
+            }
+        }
+        var delegateType143 = il2cpp.methodGetParam(bridge.enterStage.mi, 1);
+        if (cstr(il2cpp.typeGetName(delegateType143)) !== 'System.Action<System.Boolean>') {
+            throw new Error('1.4.3 关卡成功回调类型校验失败');
+        }
+        var delegateClass143 = api('il2cpp_class_from_type', 'pointer', ['pointer'])(delegateType143);
+        var callback143 = api('il2cpp_object_new', 'pointer', ['pointer'])(delegateClass143);
+        if (isBadPtr(callback143)) throw new Error('1.4.3 Action<Boolean> 回调创建失败');
+        var ctor143 = resolveMethodByNameAndArgCount(delegateClass143, '.ctor', 2, 'System.Void', ['System.Object', 'System.IntPtr']);
+        if (!ctor143) throw new Error('1.4.3 Action<Boolean> 构造器未找到');
+        new NativeFunction(ctor143.ptr, 'void', ['pointer', 'pointer', 'pointer', 'pointer'])(
+            callback143, targetObj, method143.mi, ctor143.mi);
+        if (cacheFieldName && closureInfo.fieldInfos[cacheFieldName]) {
+            var storage143 = Memory.alloc(PTR);
+            storage143.writePointer(callback143);
+            api('il2cpp_field_static_set_value', 'void', ['pointer', 'pointer'])(
+                closureInfo.fieldInfos[cacheFieldName], storage143);
+        }
+        g_bossEntryCallback = { version143: true, pointer: callback143 };
+        return callback143;
+    }
     if (bridge && bridge.enterStage &&
             (bridge.current === true || synthesisBridgeProfile() === SYNTHESIS_BRIDGE_CURRENT)) {
         // Game 1.3.0 renamed the old generated `ike` callback. The current
@@ -9210,21 +9477,104 @@ function autoBossStageMatches(actual, target) {
     return !!actual && !!target &&
         actual.stageKey === target.stageKey &&
         (target.stageType == null || actual.stageType === target.stageType) &&
-        actual.difficulty === target.difficulty &&
-        actual.act === target.act &&
-        actual.stageNo === target.stageNo;
+        (target.difficulty == null || actual.difficulty === target.difficulty) &&
+        (target.act == null || actual.act === target.act) &&
+        (target.stageNo == null || actual.stageNo === target.stageNo);
+}
+
+function readIntArray143(arrPtr, maxLen) {
+    if (isObviouslyInvalidPtr(arrPtr)) return [];
+    try {
+        var len = arrPtr.add(0x18).readS32();
+        if (len < 0 || len > (maxLen || 32)) return [];
+        var out = [];
+        for (var i = 0; i < len; i++) out.push(arrPtr.add(0x20 + i * 4).readS32());
+        return out;
+    } catch (e) {
+        return [];
+    }
+}
+
+function readDungeonProgress143() {
+    var result = {
+        available: false,
+        maxCompletedStage: 0,
+        materialClearedTier: [0, 0, 0, 0],
+        goldClearedTier: [0, 0, 0, 0]
+    };
+    try {
+        var player = findPlayerSaveData();
+        if (isObviouslyInvalidPtr(player)) return result;
+        var playerInfo = classInfo('TaskbarHero', 'PlayerSaveData');
+        if (playerInfo.fields.commonSaveData == null) return result;
+        var common = player.add(playerInfo.fields.commonSaveData).readPointer();
+        if (isObviouslyInvalidPtr(common)) return result;
+        var commonInfo = classInfo('TaskbarHero', 'CommonSaveData');
+        var fields = commonInfo.fields;
+        if (fields.maxCompletedStage != null) {
+            result.maxCompletedStage = common.add(fields.maxCompletedStage).readS32();
+        }
+        if (fields.materialDungeonClearedTier != null) {
+            var matArr = readIntArray143(common.add(fields.materialDungeonClearedTier).readPointer(), 8);
+            if (matArr.length) result.materialClearedTier = matArr;
+        }
+        if (fields.goldDungeonClearedTier != null) {
+            var goldArr = readIntArray143(common.add(fields.goldDungeonClearedTier).readPointer(), 8);
+            if (goldArr.length) result.goldClearedTier = goldArr;
+        }
+        result.available = true;
+    } catch (e) {}
+    return result;
+}
+
+function resolveExtraDungeonTarget143(target, progress) {
+    if (!target || (target.group !== 'material' && target.group !== 'gold')) return target;
+    progress = progress || readDungeonProgress143();
+    if (progress.available && target.openStageKey && progress.maxCompletedStage > 0 &&
+            progress.maxCompletedStage < target.openStageKey) {
+        return null;
+    }
+    var clearedArr = target.group === 'gold' ? progress.goldClearedTier : progress.materialClearedTier;
+    var diffIndex = Math.max(0, (target.dungeonDifficulty || 1) - 1);
+    var clearedTier = diffIndex < clearedArr.length ? Math.max(0, clearedArr[diffIndex] | 0) : 0;
+    var maxUnlockedTier = Math.max(1, Math.min(3, clearedTier + 1));
+    var pref = target.group === 'gold' ? g_goldDungeonTier : g_materialDungeonTier;
+    var chosenTier = pref > 0 ? Math.min(pref, maxUnlockedTier) : maxUnlockedTier;
+    var stageKeys = target.stageKeysByTier || [target.stageKey];
+    var stageKey = stageKeys[Math.max(0, Math.min(stageKeys.length - 1, chosenTier - 1))] || target.stageKey;
+    return Object.assign({}, target, {
+        stageKey: stageKey,
+        tier: chosenTier,
+        maxUnlockedTier: maxUnlockedTier,
+        displayName: target.name + ' · ' + chosenTier + '阶段'
+    });
+}
+
+function liveRiftStageKey143(group) {
+    try {
+        var bridge = resolveAutoBossStageBridge();
+        if (!bridge || !bridge.version143) return 0;
+        if (group === 'shiningRift' && bridge.shiningRiftKey) {
+            return bridge.shiningRiftKey.fn(bridge.shiningRiftKey.mi) | 0;
+        }
+        if (group === 'radiantRift' && bridge.radiantRiftKey) {
+            return bridge.radiantRiftKey.fn(bridge.radiantRiftKey.mi) | 0;
+        }
+    } catch (e) {}
+    return 0;
 }
 
 function autoBossReadOnlyDiagnostics() {
     var bridge = resolveAutoBossStageBridge();
-    var names = AUTO_BOSS_TARGET_PRIORITY.slice().reverse();
+    var names = AUTO_BOSS_LEGACY_KEYS.slice().reverse();
     var targets = [];
     for (var i = 0; i < names.length; i++) {
         var target = AUTO_BOSS_TARGETS[names[i]];
         var cache = bridge.cacheByKey.fn(target.stageKey, bridge.cacheByKey.mi);
         var actual = readAutoBossStageInfo(cache);
         if (!autoBossStageMatches(actual, target) ||
-                actual.soulStoneItemKey !== target.itemKey || actual.soulStoneAmount <= 0) {
+                !autoBossSoulStoneKeyMatches(actual.soulStoneItemKey, target) ||
+                actual.soulStoneAmount <= 0) {
             throw new Error(target.name + ' 3-10 关卡缓存版本校验失败');
         }
         targets.push({
@@ -9238,10 +9588,14 @@ function autoBossReadOnlyDiagnostics() {
     }
     return {
         executed: false,
-        cacheByKeyRva: bridge.cacheByKey.derived ? 'derived-from-xi.bizd' :
+        version143: bridge.version143 === true,
+        cacheByKeyRva: bridge.cacheByKey.derived ? 'derived-from-stage-list' :
             '0x' + bridge.cacheByKey.ptr.sub(B).toString(16),
         validateEnterRva: '0x' + bridge.validateEnter.ptr.sub(B).toString(16),
         enterStageRva: '0x' + bridge.enterStage.ptr.sub(B).toString(16),
+        enterExtraDungeonRva: bridge.enterExtraDungeon ? '0x' + bridge.enterExtraDungeon.ptr.sub(B).toString(16) : '',
+        enterShiningRiftRva: bridge.enterShiningRift ? '0x' + bridge.enterShiningRift.ptr.sub(B).toString(16) : '',
+        enterRadiantRiftRva: bridge.enterRadiantRift ? '0x' + bridge.enterRadiantRift.ptr.sub(B).toString(16) : '',
         enterSceneRva: bridge.enterScene ? '0x' + bridge.enterScene.ptr.sub(B).toString(16) : '',
         targets: targets
     };
@@ -9252,7 +9606,8 @@ function bossInventorySnapshot(rows) {
     var snapshot = {
         stoneCounts: emptyAutoBossStoneCounts(),
         actBossBoxUids: {},
-        actBossBoxCount: 0
+        actBossBoxCount: 0,
+        boxUidsByType: { 2: {}, 3: {}, 4: {}, 5: {}, 6: {} }
     };
     for (var i = 0; i < rows.length; i++) {
         var row = rows[i] || {};
@@ -9260,16 +9615,24 @@ function bossInventorySnapshot(rows) {
         var itemKey = parseInt(row.itemKey, 10) || 0;
         AUTO_BOSS_TARGET_PRIORITY.forEach(function (targetName) {
             var target = AUTO_BOSS_TARGETS[targetName];
-            if (!target || itemKey !== target.itemKey || row.locked || row.serverPending || row.deletedInServer) return;
+            if (!target || autoBossTargetItemKeys(target).indexOf(itemKey) < 0 ||
+                    row.locked || row.serverPending || row.deletedInServer) return;
             var quantity = (row.sources || []).reduce(function (sum, source) {
                 if (['背包', '仓库', '材料仓库'].indexOf(source.source) < 0) return sum;
                 return sum + Math.max(0, parseInt(source.quantity, 10) || 0);
             }, 0);
             snapshot.stoneCounts[targetName] += row.sources && row.sources.length ? quantity : 1;
         });
-        if (String(itemKey).indexOf(ACT_BOSS_BOX_PREFIX) === 0) {
+        var itemKeyText = String(itemKey);
+        var uidText = String(row.uid || itemKey + ':' + i);
+        if (itemKeyText.indexOf(ACT_BOSS_BOX_PREFIX) === 0) {
             snapshot.actBossBoxCount++;
-            snapshot.actBossBoxUids[String(row.uid || itemKey + ':' + i)] = true;
+            snapshot.actBossBoxUids[uidText] = true;
+            snapshot.boxUidsByType[2][uidText] = true;
+        } else if (itemKeyText.indexOf('960') === 0) {
+            snapshot.boxUidsByType[3][uidText] = true;
+        } else if (itemKeyText.indexOf('961') === 0) {
+            snapshot.boxUidsByType[4][uidText] = true;
         }
     }
     return snapshot;
@@ -9281,16 +9644,18 @@ function emptyAutoBossStoneCounts() {
     return counts;
 }
 
-function serializedActBossBoxSnapshot(snapshot) {
+function serializedActBossBoxSnapshot(snapshot, boxType) {
     snapshot = snapshot || { quantities: [], entries: [] };
+    boxType = boxType == null ? 2 : (boxType | 0);
     var result = {
-        count: Math.max(0, parseInt((snapshot.quantities || [])[2], 10) || 0),
+        boxType: boxType,
+        count: Math.max(0, parseInt((snapshot.quantities || [])[boxType], 10) || 0),
         uids: {}
     };
     var entries = snapshot.entries || [];
     for (var i = 0; i < entries.length; i++) {
         var entry = entries[i] || {};
-        if (parseInt(entry.type, 10) !== 2 || (parseInt(entry.quantity, 10) || 0) <= 0) continue;
+        if (parseInt(entry.type, 10) !== boxType || (parseInt(entry.quantity, 10) || 0) <= 0) continue;
         var uid = String(entry.uniqueId || '');
         if (uid && uid !== '0') result.uids[uid] = true;
     }
@@ -9310,6 +9675,9 @@ function firstNewUid(current, baseline) {
 function completeAutoBossRound(source, detectedUid) {
     if (g_bossState !== 'waitingBox') return false;
     var completedTarget = g_bossTarget;
+    var boxType = autoBossTargetBoxType(completedTarget);
+    var boxLabel = BOX_TYPE_NAMES[boxType] || '关卡宝箱';
+    var targetLabel = autoBossTargetDisplayName(completedTarget);
     g_bossCompletedCount++;
     g_bossState = 'cooldown';
     g_bossStageQueued = false;
@@ -9318,11 +9686,12 @@ function completeAutoBossRound(source, detectedUid) {
     g_bossNextInventoryCheckAt = 0;
     markSharedGameAction(4000);
     g_bossBoxDrainStartedAt = 0;
-    g_bossLastResult = '已检测到幕首宝箱，准备下一轮';
-    bossLog('检测到幕首宝箱掉落，' + (completedTarget ? completedTarget.name + ' 3-10' : '当前关卡') +
-        ' 已完成，准备下一轮。');
+    g_bossLastResult = '已检测到' + boxLabel + '，准备下一轮';
+    bossLog('检测到' + boxLabel + '掉落，' + targetLabel + ' 已完成，准备下一轮。');
     emit('auto_boss_round_completed', {
         target: completedTarget,
+        boxType: boxType,
+        boxTypeName: boxLabel,
         source: source || '库存',
         detectedUid: detectedUid || '',
         completedCount: g_bossCompletedCount
@@ -9332,9 +9701,12 @@ function completeAutoBossRound(source, detectedUid) {
 
 function observeAutoBossBox(itemSnapshot, serializedSnapshot) {
     if (!g_autoBossEnabled || g_bossState !== 'waitingBox') return false;
+    var boxType = autoBossTargetBoxType(g_bossTarget);
     itemSnapshot = itemSnapshot || bossInventorySnapshot(g_lastPlacedRows);
-    serializedSnapshot = serializedSnapshot || serializedActBossBoxSnapshot(scanBoxSnapshot());
-    var itemUid = firstNewUid(itemSnapshot.actBossBoxUids, g_bossBaselineItemBoxUids);
+    serializedSnapshot = serializedSnapshot || serializedActBossBoxSnapshot(scanBoxSnapshot(), boxType);
+    var itemUids = (itemSnapshot.boxUidsByType && itemSnapshot.boxUidsByType[boxType]) ||
+        (boxType === 2 ? itemSnapshot.actBossBoxUids : {});
+    var itemUid = firstNewUid(itemUids, g_bossBaselineItemBoxUids);
     if (itemUid) return completeAutoBossRound('背包或仓库', itemUid);
     var serializedUid = firstNewUid(serializedSnapshot.uids, g_bossBaselineSerializedBoxUids);
     if (serializedUid) return completeAutoBossRound('宝箱数据', serializedUid);
@@ -9348,13 +9720,33 @@ function selectAutoBossTarget(stoneCounts) {
     AUTO_BOSS_TARGET_PRIORITY.forEach(function (name) {
         if (!(stoneCounts[name] > 0) || !challengeTargetRule(name).enabled) delete g_bossAdmittedStoneTypes[name];
     });
+    var progress = null;
+    var shiningLiveKey = -1;
+    var radiantLiveKey = -1;
     for (var i = 0; i < AUTO_BOSS_TARGET_PRIORITY.length; i++) {
         var name = AUTO_BOSS_TARGET_PRIORITY[i];
         var count = stoneCounts[name] || 0;
         var rule = challengeTargetRule(name);
-        if (count <= 0 || !rule.enabled) continue;
-        if (count > rule.minCount)
-            return AUTO_BOSS_TARGETS[name];
+        if (count <= 0 || !rule.enabled || count <= rule.minCount) continue;
+        var baseTarget = AUTO_BOSS_TARGETS[name];
+        if (!baseTarget) continue;
+        if (baseTarget.group === 'material' || baseTarget.group === 'gold') {
+            if (!progress) progress = readDungeonProgress143();
+            var resolvedDungeon = resolveExtraDungeonTarget143(baseTarget, progress);
+            if (!resolvedDungeon) continue;
+            return resolvedDungeon;
+        }
+        if (baseTarget.group === 'shiningRift') {
+            if (shiningLiveKey < 0) shiningLiveKey = liveRiftStageKey143('shiningRift');
+            if (shiningLiveKey !== baseTarget.stageKey) continue;
+            return baseTarget;
+        }
+        if (baseTarget.group === 'radiantRift') {
+            if (radiantLiveKey < 0) radiantLiveKey = liveRiftStageKey143('radiantRift');
+            if (radiantLiveKey !== baseTarget.stageKey) continue;
+            return baseTarget;
+        }
+        return baseTarget;
     }
     return null;
 }
@@ -9382,18 +9774,21 @@ function enqueueAutoBossStage(target, itemSnapshot, serializedSnapshot) {
         g_bossLastResult = '游戏主线程任务队列挂载失败';
         return false;
     }
+    var boxType = autoBossTargetBoxType(target);
+    var baselineItemUids = (itemSnapshot && itemSnapshot.boxUidsByType && itemSnapshot.boxUidsByType[boxType]) ||
+        (boxType === 2 && itemSnapshot ? itemSnapshot.actBossBoxUids : {}) || {};
     g_bossStageQueued = true;
     g_bossState = 'queued';
     g_bossTarget = target;
     g_queue.push({
         action: 'bossStageEnter',
         target: target,
-        baselineItemBoxUids: itemSnapshot.actBossBoxUids,
+        baselineItemBoxUids: baselineItemUids,
         baselineSerializedBoxUids: serializedSnapshot.uids,
         baselineSerializedBoxCount: serializedSnapshot.count,
         at: Date.now()
     });
-    g_bossLastResult = '已加入关卡进入队列：' + target.name + ' 3-10';
+    g_bossLastResult = '已加入关卡进入队列：' + autoBossTargetDisplayName(target);
     return true;
 }
 
@@ -9404,22 +9799,24 @@ function processAutoBossStageQueueItem(item) {
         return;
     }
     var target = item && item.target;
-    if (!target) throw new Error('自动打Boss目标关卡为空');
+    if (!target) throw new Error('自动挑战目标关卡为空');
     var stageBeforeEntry = currentAutoBossStage();
     if (currentStageIsBossOrPumpkin(stageBeforeEntry)) {
         g_bossStageQueued = false;
         g_bossState = 'idle';
         g_bossTarget = null;
-        g_bossLastResult = '当前已在 Boss 或南瓜灯峡谷关卡，取消重复挑战请求';
+        g_bossLastResult = '当前已在门票关卡或特殊副本中，取消重复挑战请求';
         return;
     }
     scanInventory();
     var freshStoneCounts = bossInventorySnapshot(g_lastPlacedRows).stoneCounts;
-    var targetName = '';
-    AUTO_BOSS_TARGET_PRIORITY.some(function (name) {
-        if (AUTO_BOSS_TARGETS[name].stageKey === target.stageKey) { targetName = name; return true; }
-        return false;
-    });
+    var targetName = target.key || '';
+    if (!targetName) {
+        AUTO_BOSS_TARGET_PRIORITY.some(function (name) {
+            if (AUTO_BOSS_TARGETS[name].stageKey === target.stageKey) { targetName = name; return true; }
+            return false;
+        });
+    }
     if (!targetName || freshStoneCounts[targetName] <= challengeTargetRule(targetName).minCount) {
         g_bossStageQueued = false;
         g_bossState = 'idle';
@@ -9428,37 +9825,92 @@ function processAutoBossStageQueueItem(item) {
         return;
     }
     var bridge = resolveAutoBossStageBridge();
-    var cachePtr = bridge.cacheByKey.fn(target.stageKey, bridge.cacheByKey.mi);
-    var actual = readAutoBossStageInfo(cachePtr);
-    if (!autoBossStageMatches(actual, target)) {
-        throw new Error('关卡缓存校验失败，已阻止进入错误关卡；actual=' +
-            JSON.stringify(actual) + '；expected=' + JSON.stringify(target));
+    var targetGroup = target.group || 'boss';
+    var targetBoxType = autoBossTargetBoxType(target);
+    var targetLabel = autoBossTargetDisplayName(target);
+    var boxLabel = BOX_TYPE_NAMES[targetBoxType] || '关卡宝箱';
+    var currentBoxes = scanBoxSnapshot();
+
+    if (targetGroup === 'material' || targetGroup === 'gold') {
+        if (!bridge.version143 || !bridge.enterExtraDungeon) {
+            throw new Error('当前游戏版本未就绪丰饶/镀金副本进入接口 (zt.zn.mza)');
+        }
+        if (boxQuantity(currentBoxes, targetBoxType, 0) >= EXTRA_DUNGEON_BLOCK_BOX_COUNT) {
+            pauseAutoBossForBoxSpace(currentBoxes);
+            return;
+        }
+        recordMapSwitchDispatch();
+        var enteredExtra = !!bridge.enterExtraDungeon.fn(target.stageKey | 0, 1, bridge.enterExtraDungeon.mi);
+        if (!enteredExtra) {
+            g_bossStageQueued = false;
+            g_bossState = 'cooldown';
+            g_bossTarget = null;
+            g_bossNextActionAt = Date.now() + 8000;
+            g_bossLastResult = '游戏拒绝进入 ' + targetLabel + '（可能宝箱已满、前置未解锁或冷却中）';
+            bossLog(g_bossLastResult + '。');
+            return;
+        }
+    } else if (targetGroup === 'shiningRift' || targetGroup === 'radiantRift') {
+        var riftMethod = targetGroup === 'radiantRift' ? bridge.enterRadiantRift : bridge.enterShiningRift;
+        if (!bridge.version143 || !riftMethod) {
+            throw new Error('当前游戏版本未就绪裂隙进入接口 (StageManager.koj/kok)');
+        }
+        if (boxQuantity(currentBoxes, targetBoxType, 0) >= EXTRA_DUNGEON_BLOCK_BOX_COUNT) {
+            pauseAutoBossForBoxSpace(currentBoxes);
+            return;
+        }
+        var liveKey = liveRiftStageKey143(targetGroup);
+        if (liveKey !== target.stageKey) {
+            g_bossStageQueued = false;
+            g_bossState = 'idle';
+            g_bossTarget = null;
+            g_bossLastResult = '当前地图裂隙入口目标已变化，重新扫描门票';
+            return;
+        }
+        var stageManager = findStageManagerSingleton143();
+        if (isBadPtr(stageManager)) throw new Error('StageManager 单例未就绪，无法进入裂隙');
+        recordMapSwitchDispatch();
+        var enteredRift = !!riftMethod.fn(stageManager, riftMethod.mi);
+        if (!enteredRift) {
+            g_bossStageQueued = false;
+            g_bossState = 'cooldown';
+            g_bossTarget = null;
+            g_bossNextActionAt = Date.now() + 8000;
+            g_bossLastResult = '游戏暂不允许进入 ' + targetLabel + '，稍后重试';
+            bossLog(g_bossLastResult + '。');
+            return;
+        }
+    } else {
+        var cachePtr = bridge.cacheByKey.fn(target.stageKey, bridge.cacheByKey.mi);
+        var actual = readAutoBossStageInfo(cachePtr);
+        if (!autoBossStageMatches(actual, target)) {
+            throw new Error('关卡缓存校验失败，已阻止进入错误关卡；actual=' +
+                JSON.stringify(actual) + '；expected=' + JSON.stringify(target));
+        }
+        var enterResult = bridge.validateEnter.fn(cachePtr, bridge.validateEnter.mi);
+        // EStageEnterResultType.FailReasonNeedChestSpace, verified from game metadata.
+        if ((enterResult | 0) === 3) {
+            pauseAutoBossForBoxSpace(currentBoxes);
+            return;
+        }
+        if ((enterResult | 0) !== 0) {
+            throw new Error('关卡进入条件检查未通过，返回码=' + (enterResult | 0));
+        }
+        var callback = bridge.current ? nativeAutoBossEntryCallback(bridge) : ptr(0);
+        if (bridge.current && !bridge.version143) rememberAutoBossReturnStage(target);
+        if (bridge.current) g_bossProgrammaticEntryUntil = Date.now() + 30000;
+        recordMapSwitchDispatch();
+        bridge.enterStage.fn(cachePtr, callback, bridge.enterStage.mi);
+        if (bridge.current && !bridge.version143 && !autoBossStageMatches(currentAutoBossStage(), target)) {
+            var afterEntryStage = null;
+            try { afterEntryStage = currentAutoBossStage(); } catch (stageError) { afterEntryStage = {error:chineseError(stageError)}; }
+            cancelAutoBossReturn('Boss 原生进入事务未成功');
+            throw new Error('游戏未确认 Boss 进入事务；current=' + JSON.stringify(afterEntryStage) +
+                '；expected=' + JSON.stringify(target));
+        }
+        if (bridge.enterScene) bridge.enterScene.fn(target.stageKey, bridge.enterScene.mi);
     }
-    var enterResult = bridge.validateEnter.fn(cachePtr, bridge.validateEnter.mi);
-    // EStageEnterResultType.FailReasonNeedChestSpace, verified from game metadata.
-    if ((enterResult | 0) === 3) {
-        pauseAutoBossForBoxSpace(scanBoxSnapshot());
-        return;
-    }
-    if ((enterResult | 0) !== 0) {
-        throw new Error('关卡进入条件检查未通过，返回码=' + (enterResult | 0));
-    }
-    var callback = bridge.current ? nativeAutoBossEntryCallback(bridge) : ptr(0);
-    if (bridge.current) rememberAutoBossReturnStage(target);
-    if (bridge.current) g_bossProgrammaticEntryUntil = Date.now() + 30000;
-    recordMapSwitchDispatch();
-    bridge.enterStage.fn(cachePtr, callback, bridge.enterStage.mi);
-    if (bridge.current && !autoBossStageMatches(currentAutoBossStage(), target)) {
-        var afterEntryStage = null;
-        try { afterEntryStage = currentAutoBossStage(); } catch (stageError) { afterEntryStage = {error:chineseError(stageError)}; }
-        cancelAutoBossReturn('Boss 原生进入事务未成功');
-        throw new Error('游戏未确认 Boss 进入事务；current=' + JSON.stringify(afterEntryStage) +
-            '；expected=' + JSON.stringify(target));
-    }
-    if (bridge.enterScene) bridge.enterScene.fn(target.stageKey, bridge.enterScene.mi);
-    AUTO_BOSS_TARGET_PRIORITY.forEach(function (name) {
-        if (AUTO_BOSS_TARGETS[name].stageKey === target.stageKey) g_bossAdmittedStoneTypes[name] = true;
-    });
+    g_bossAdmittedStoneTypes[targetName] = true;
     g_bossStageQueued = false;
     g_bossState = 'waitingBox';
     g_bossTarget = target;
@@ -9467,8 +9919,8 @@ function processAutoBossStageQueueItem(item) {
     g_bossBaselineItemBoxUids = item.baselineItemBoxUids || {};
     g_bossBaselineSerializedBoxUids = item.baselineSerializedBoxUids || {};
     g_bossBaselineSerializedBoxCount = Math.max(0, parseInt(item.baselineSerializedBoxCount, 10) || 0);
-    g_bossLastResult = '已进入 ' + target.name + ' 3-10，等待幕首宝箱';
-    bossLog('已进入 ' + target.name + ' 3-10，等待检测幕首宝箱掉落。');
+    g_bossLastResult = '已进入 ' + targetLabel + '，等待' + boxLabel;
+    bossLog('已进入 ' + targetLabel + '，等待检测' + boxLabel + '掉落。');
     emit('auto_boss_stage_entered', {
         target: target,
         stoneCounts: g_bossLastStoneCounts,
@@ -9491,16 +9943,17 @@ function pauseAutoBossForBoxSpace(snapshot) {
 }
 
 function runAutoBossPass(rows) {
-    if (!g_autoBossEnabled) return '自动打Boss开关已关闭';
+    if (!g_autoBossEnabled) return '自动挑战门票开关已关闭';
     if (typeof g_eventDungeonContext !== 'undefined' && g_eventDungeonContext)
-        return '南瓜灯峡谷流程未结束，暂停进入 Boss';
+        return '南瓜灯峡谷流程未结束，暂停进入门票关卡';
     var now = Date.now();
     if (g_bossState !== 'waitingBox' && g_bossState !== 'queued' &&
             now < g_bossNextInventoryCheckAt) return g_bossLastResult;
     g_bossNextInventoryCheckAt = now + g_ticketCheckIntervalMs;
     var itemSnapshot = bossInventorySnapshot(g_lastPlacedRows);
     var allBoxesSnapshot = scanBoxSnapshot();
-    var serializedSnapshot = serializedActBossBoxSnapshot(allBoxesSnapshot);
+    var activeBoxType = autoBossTargetBoxType(g_bossTarget);
+    var serializedSnapshot = serializedActBossBoxSnapshot(allBoxesSnapshot, activeBoxType);
     g_bossLastStoneCounts = itemSnapshot.stoneCounts;
     if (g_bossState === 'blockedBoxSpace') {
         if (boxSnapshotSignature(allBoxesSnapshot) === g_bossBlockedBoxSignature)
@@ -9510,8 +9963,18 @@ function runAutoBossPass(rows) {
     }
     if (observeAutoBossBox(itemSnapshot, serializedSnapshot)) return g_bossLastResult;
     if (g_bossState === 'waitingBox') {
-        if (g_bossWaitStartedAt > 0 && now - g_bossWaitStartedAt >= g_bossWaitTimeoutMs) {
+        var waitLimitMs = autoBossTargetWaitTimeoutMs(g_bossTarget);
+        var activeGroup = g_bossTarget && g_bossTarget.group || 'boss';
+        if (activeGroup !== 'boss' && g_bossWaitStartedAt > 0 && now - g_bossWaitStartedAt >= 6000) {
+            var returnedStage = null;
+            try { returnedStage = currentAutoBossStage(); } catch (e) {}
+            if (returnedStage && (returnedStage.stageType === 0 || returnedStage.stageType === 2)) {
+                return completeAutoBossRound('已返回普通地图', '');
+            }
+        }
+        if (g_bossWaitStartedAt > 0 && now - g_bossWaitStartedAt >= waitLimitMs) {
             var timedOutTarget = g_bossTarget;
+            var timedOutBoxName = BOX_TYPE_NAMES[activeBoxType] || '关卡宝箱';
             g_bossState = 'cooldown';
             g_bossStageQueued = false;
             g_bossTarget = null;
@@ -9521,11 +9984,11 @@ function runAutoBossPass(rows) {
             g_bossBaselineItemBoxUids = {};
             g_bossBaselineSerializedBoxUids = {};
             g_bossBaselineSerializedBoxCount = 0;
-            g_bossLastResult = '等待章节首领宝箱超过 30 秒，正在重新扫描灵魂石';
-            bossLog('等待章节首领宝箱超过 30 秒，已结束本轮等待并重新扫描灵魂石。');
+            g_bossLastResult = '等待' + timedOutBoxName + '超过 ' + Math.round(waitLimitMs / 1000) + ' 秒，正在重新扫描门票';
+            bossLog('等待' + timedOutBoxName + '超时，已结束本轮等待并重新扫描门票。');
             emit('auto_boss_wait_timeout', {
                 target: timedOutTarget,
-                waitMs: g_bossWaitTimeoutMs,
+                waitMs: waitLimitMs,
                 stoneCounts: g_bossLastStoneCounts,
                 timedOutAt: now
             });
@@ -9535,7 +9998,7 @@ function runAutoBossPass(rows) {
     }
     var liveStage = currentAutoBossStage();
     if (currentStageIsBossOrPumpkin(liveStage) && g_bossState !== 'waitingBox') {
-        g_bossLastResult = '当前位于 Boss 或南瓜灯峡谷，等待游戏自动结算；不重复提交挑战';
+        g_bossLastResult = '当前位于门票关卡或特殊副本，等待游戏自动结算；不重复提交挑战';
         return g_bossLastResult;
     }
     if (g_bossReturnContext) {
@@ -9567,7 +10030,7 @@ function runAutoBossPass(rows) {
         }
         g_bossState = 'idle';
         g_bossTarget = null;
-        g_bossLastResult = '所选 Boss 目标的灵魂石尚未达到各自门槛';
+        g_bossLastResult = '所选门票目标尚未达到各自门槛';
         if (!g_bossNoStoneLogged) {
             g_bossNoStoneLogged = true;
             bossLog(g_bossLastResult + '；已达标的批次已处理完毕。');
@@ -9575,8 +10038,9 @@ function runAutoBossPass(rows) {
         return g_bossLastResult;
     }
     g_bossNoStoneLogged = false;
-    if (enqueueAutoBossStage(target, itemSnapshot, serializedSnapshot)) {
-        bossLog('检测到' + target.name + '灵魂石，准备进入 ' + target.name + ' 3-10。');
+    var targetSerializedSnapshot = serializedActBossBoxSnapshot(allBoxesSnapshot, autoBossTargetBoxType(target));
+    if (enqueueAutoBossStage(target, itemSnapshot, targetSerializedSnapshot)) {
+        bossLog('检测到门票达标，准备进入 ' + autoBossTargetDisplayName(target) + '。');
     }
     return g_bossLastResult;
 }
@@ -10121,7 +10585,7 @@ function isAutoBossStone(itemKey) {
     itemKey = parseInt(itemKey, 10) || 0;
     return AUTO_BOSS_TARGET_PRIORITY.some(function (targetName) {
         var target = AUTO_BOSS_TARGETS[targetName];
-        return target && itemKey === target.itemKey;
+        return target && autoBossTargetItemKeys(target).indexOf(itemKey) >= 0;
     });
 }
 
@@ -13923,13 +14387,37 @@ function preflightTicketStageCacheAvailability(cfg) {
             var minimum = Math.max(1, parseInt(rule.minCount, 10) || 1);
             if (count <= minimum) return;
             var target = AUTO_BOSS_TARGETS[name];
-            var cache = bridge.cacheByKey.fn(target.stageKey, bridge.cacheByKey.mi);
-            var actual = readAutoBossStageInfo(cache);
-            if (!autoBossStageMatches(actual, target) || actual.soulStoneItemKey !== target.itemKey ||
-                    actual.soulStoneAmount <= 0) {
-                throw new Error('Boss 门票目标关卡缓存未就绪：' + name + '，key=' + target.stageKey);
+            if (!target) return;
+            var group = target.group || 'boss';
+            if (group === 'boss') {
+                var cache = bridge.cacheByKey.fn(target.stageKey, bridge.cacheByKey.mi);
+                var actual = readAutoBossStageInfo(cache);
+                if (!autoBossStageMatches(actual, target) ||
+                        !autoBossSoulStoneKeyMatches(actual.soulStoneItemKey, target) ||
+                        actual.soulStoneAmount <= 0) {
+                    throw new Error('Boss 门票目标关卡缓存未就绪：' + name + '，key=' + target.stageKey);
+                }
+            } else if (group === 'material' || group === 'gold') {
+                if (!bridge.version143 || !bridge.enterExtraDungeon) {
+                    throw new Error('丰饶/镀金副本进入接口未就绪：' + name);
+                }
+                var extraCache = bridge.cacheByKey.fn(target.stageKey, bridge.cacheByKey.mi);
+                var extraActual = readAutoBossStageInfo(extraCache);
+                if (!autoBossStageMatches(extraActual, target)) {
+                    throw new Error('丰饶/镀金副本缓存未就绪：' + name + '，key=' + target.stageKey);
+                }
+            } else if (group === 'shiningRift' || group === 'radiantRift') {
+                var riftFn = group === 'radiantRift' ? bridge.enterRadiantRift : bridge.enterShiningRift;
+                if (!bridge.version143 || !riftFn) {
+                    throw new Error('裂隙副本进入接口未就绪：' + name);
+                }
+                var riftCache = bridge.cacheByKey.fn(target.stageKey, bridge.cacheByKey.mi);
+                var riftActual = readAutoBossStageInfo(riftCache);
+                if (!autoBossStageMatches(riftActual, target)) {
+                    throw new Error('裂隙关卡缓存未就绪：' + name + '，key=' + target.stageKey);
+                }
             }
-            validated.push({name:name, stageKey:target.stageKey, count:count});
+            validated.push({name:name, group:group, stageKey:target.stageKey, count:count});
         });
     }
     if (cfg.autoHalloweenEvent === true) {
@@ -14162,7 +14650,11 @@ function startLoop(configJson) {
     g_corrosionProtectSoulstones = cfg.corrosionProtectSoulstones !== false;
     g_corrosionProtectJackTickets = cfg.corrosionProtectJackTickets !== false;
     g_corrosionPollutionThreshold = Math.max(0, parseInt(cfg.corrosionPollutionThreshold, 10) || 0);
-    if (!wasAutoCorrosionEnabled && cfg.autoCorrosion === true) g_corrosionNextCheckAt = 0;
+    if (cfg.autoCorrosion === true) {
+        g_corrosionNextCheckAt = 0;
+        g_corrosionLastSkipLogAt = 0;
+        g_corrosionLastSkipKey = '';
+    }
     g_corrosionWarehouseThresholdPercent = Math.max(1, Math.min(100,
         parseInt(cfg.corrosionWarehouseThresholdPercent, 10) || 50));
     g_corrosionMinimumIntervalMs = Math.max(60000, Math.min(86400000,
@@ -14229,6 +14721,8 @@ function startLoop(configJson) {
     if (!g_autoTradeShipEnabled) g_autoTradeShipNextCheckAt = 0;
     g_autoBossEnabled = cfg.autoBoss === true;
     g_autoBossMinStones = Math.max(1, parseInt(cfg.autoBossMinStones, 10) || 1);
+    g_materialDungeonTier = Math.max(0, Math.min(3, parseInt(cfg.materialDungeonTier, 10) || 0));
+    g_goldDungeonTier = Math.max(0, Math.min(3, parseInt(cfg.goldDungeonTier, 10) || 0));
     g_ticketCheckIntervalMs = Math.max(60000, Math.min(86400000,
         parseInt(cfg.bossTicketCheckIntervalMs, 10) || 60000));
     g_mapSwitchMinimumIntervalMs = Math.max(2000, Math.min(3600000,
@@ -14946,14 +15440,15 @@ function readOnlyCheck(check) {
 function verifyCurrentReadOnly() {
     var corrosion = readOnlyCheck(function () {
         var bridge = resolveCorrosionBridge();
-        return {
-            executed: false,
-            available: true,
-            otcRva: '0x' + bridge.otc.ptr.sub(B).toString(16),
-            resultInitializeRva: '0x' + bridge.initialize.ptr.sub(B).toString(16),
-            inventoryInitRva: '0x' + bridge.inventoryInit.ptr.sub(B).toString(16),
-            pollution: g_corrosionPollution143
-        };
+            var livePoll = readLivePollution143();
+            return {
+                executed: false,
+                available: true,
+                otcRva: '0x' + bridge.otc.ptr.sub(B).toString(16),
+                resultInitializeRva: '0x' + bridge.initialize.ptr.sub(B).toString(16),
+                inventoryInitRva: '0x' + bridge.inventoryInit.ptr.sub(B).toString(16),
+                pollution: livePoll >= 0 ? livePoll : g_corrosionPollution143
+            };
     });
     var stageBox = readOnlyCheck(function () {
         var handler = resolveStageBoxRightClickHandler();
@@ -15007,6 +15502,8 @@ var g_corrosionRejectedUids = {};
 var g_corrosionRoundFailed = false;
 var g_corrosionNextCheckAt = 0;
 var g_corrosionLastPollErrorLogAt = 0;
+var g_corrosionLastSkipLogAt = 0;
+var g_corrosionLastSkipKey = '';
 var g_corrosionCount = 0;
 var g_corrosionLastResult = '';
 var g_corrosionBridge = null;
@@ -15055,6 +15552,7 @@ function corrosionProtectedItemKey(itemKey, gradeValue) {
     if (g_corrosionExcludeOfferingCoins && prefix === '16') return true;
     if (g_corrosionProtectOfferingMaterials && prefix === '16') return true;
     if (g_corrosionProtectSoulstones && prefix === '19') return true;
+    if (g_corrosionProtectRelics && /^7[0-9]/.test(id)) return true;
     if (g_corrosionProtectJackTickets && [170101, 170102, 170103].indexOf(itemKey) >= 0) return true;
     return false;
 }
@@ -15141,6 +15639,79 @@ function corrosionArrayObjects(array) {
 
 var g_corrosionPollution143 = -1;
 var g_corrosionPollution143At = 0;
+var g_livePollutionBridge143 = undefined;
+
+function resolveLivePollutionBridge143() {
+    if (g_livePollutionBridge143 !== undefined) return g_livePollutionBridge143;
+    try {
+        var plClass = findNestedManagedClass('zt', 'Plaguelands');
+        if (isBadPtr(plClass)) { g_livePollutionBridge143 = null; return null; }
+        var plInfo = runtimeClassFields(plClass);
+        var ctrlField = plInfo.fieldInfos.bwue || null;
+        if (!ctrlField) {
+            var plNames = Object.keys(plInfo.fieldInfos);
+            for (var i = 0; i < plNames.length; i++) {
+                var ftype = cstr(il2cpp.typeGetName(il2cpp.fieldGetType(plInfo.fieldInfos[plNames[i]])));
+                if (ftype.indexOf('PlaguelandsController') >= 0) {
+                    ctrlField = plInfo.fieldInfos[plNames[i]];
+                    break;
+                }
+            }
+        }
+        if (!ctrlField) { g_livePollutionBridge143 = null; return null; }
+        var ctrlClass = findNestedManagedClass('zt', 'PlaguelandsController');
+        var yfClass = findNestedManagedClass('zt', 'yf');
+        var mfp = !isBadPtr(ctrlClass) ? resolveMethodByNameAndArgCount(ctrlClass, 'mfp', 1, 'System.Int64', ['System.DateTime']) : null;
+        var mgh = !isBadPtr(yfClass) ? resolveMethodByNameAndArgCount(yfClass, 'mgh', 0, 'System.Int64', []) : null;
+        var qtClass = findClassByEnumeratedName('', 'qt');
+        var isn = !isBadPtr(qtClass) ? resolveMethodByNameAndArgCount(qtClass, 'isn', 0, 'System.DateTime', []) : null;
+        g_livePollutionBridge143 = {
+            plClass: plClass,
+            ctrlField: ctrlField,
+            ctrlFields: !isBadPtr(ctrlClass) ? runtimeClassFields(ctrlClass).fields : {},
+            mfp: mfp ? { mi: mfp.mi, fn: new NativeFunction(mfp.ptr, 'int64', ['pointer', 'uint64', 'pointer']) } : null,
+            mgh: mgh ? { mi: mgh.mi, fn: new NativeFunction(mgh.ptr, 'int64', ['pointer', 'pointer']) } : null,
+            qtClass: qtClass,
+            isn: isn ? { mi: isn.mi, fn: new NativeFunction(isn.ptr, 'uint64', ['pointer', 'pointer']) } : null
+        };
+        return g_livePollutionBridge143;
+    } catch (e) {
+        g_livePollutionBridge143 = null;
+        return null;
+    }
+}
+
+function readLivePollution143() {
+    try {
+        var b = resolveLivePollutionBridge143();
+        if (!b) return -1;
+        var storage = Memory.alloc(PTR);
+        storage.writePointer(ptr(0));
+        il2cpp.fieldStaticGetValue(b.ctrlField, storage);
+        var ctrl = storage.readPointer();
+        if (isObviouslyInvalidPtr(ctrl)) return -1;
+        var value = -1;
+        if (b.mfp && b.isn && !isBadPtr(b.qtClass)) {
+            var qtInst = findStaticSingleton(b.qtClass, 'qt');
+            if (!isObviouslyInvalidPtr(qtInst)) {
+                var srvTime = b.isn.fn(qtInst, b.isn.mi);
+                value = Number(b.mfp.fn(ctrl, srvTime, b.mfp.mi).toString());
+            }
+        }
+        if (!(isFinite(value) && value >= 0) && b.mgh && b.ctrlFields.bwul != null) {
+            var yf = ctrl.add(b.ctrlFields.bwul).readPointer();
+            if (!isObviouslyInvalidPtr(yf)) {
+                value = Number(b.mgh.fn(yf, b.mgh.mi).toString());
+            }
+        }
+        if (isFinite(value) && value >= 0) {
+            g_corrosionPollution143 = Math.floor(value);
+            g_corrosionPollution143At = Date.now();
+            return g_corrosionPollution143;
+        }
+    } catch (e) {}
+    return -1;
+}
 
 function resolveCorrosionBridge() {
     if (g_corrosionBridge) return g_corrosionBridge;
@@ -15190,9 +15761,9 @@ function resolveCorrosionBridge() {
                 try {
                     var r = args[0];
                     if (isBadPtr(r)) return;
-                    var p = r.add(0x70).readS64();
-                    if (p >= 0) {
-                        g_corrosionPollution143 = p;
+                    var p = Number(r.add(0x70).readS64().toString());
+                    if (isFinite(p) && p >= 0) {
+                        g_corrosionPollution143 = Math.floor(p);
                         g_corrosionPollution143At = Date.now();
                     }
                 } catch (e) {}
@@ -15204,9 +15775,9 @@ function resolveCorrosionBridge() {
                 var result = this.result;
                 try {
                     if (isBadPtr(result)) return;
-                    var pollutionAfter = result.add(bridge.fields.pollutionValue).readS64();
-                    if (pollutionAfter >= 0) {
-                        g_corrosionPollution143 = pollutionAfter;
+                    var pollutionAfter = Number(result.add(bridge.fields.pollutionValue).readS64().toString());
+                    if (isFinite(pollutionAfter) && pollutionAfter >= 0) {
+                        g_corrosionPollution143 = Math.floor(pollutionAfter);
                         g_corrosionPollution143At = Date.now();
                     }
                 } catch (e) {}
@@ -15243,8 +15814,10 @@ function resolveCorrosionBridge() {
 }
 
 function readCorrosionPollution(bridge) {
+    var live = readLivePollution143();
+    if (live >= 0) return live;
     if (g_corrosionPollution143 >= 0) return g_corrosionPollution143;
-    throw new Error('1.4.3 污染度尚未从服务器初始化回包获取');
+    throw new Error('1.4.3 污染度尚未就绪（Plaguelands 控制器未初始化）');
 }
 
 function corrosionPollutionDiagnostics() {
@@ -15288,6 +15861,7 @@ function corrosionPollutionDiagnostics() {
         });
         candidateCount = rejectReasons.candidate || 0;
     } catch (e) { rejectReasons.diagnosticError = String(e); }
+    var liveDiagPollution = readLivePollution143();
     return JSON.stringify({
         status: 'SUCCESS',
         placedCount: placedCount,
@@ -15301,7 +15875,7 @@ function corrosionPollutionDiagnostics() {
         otcRva: '0xA32010',
         resultInitializeRva: '0x9F40F0',
         inventoryInitRva: '0xA29A90',
-        pollution: g_corrosionPollution143,
+        pollution: liveDiagPollution >= 0 ? liveDiagPollution : g_corrosionPollution143,
         pollutionObservedAt: g_corrosionPollution143At,
         classes: [
             {namespace: 'TaskbarHero', className: 'CorrosionFunctionResult',
@@ -15417,16 +15991,26 @@ function processCorrosionBatch(item) {
         bridge.objectInit(ing);
         try {
             var uid = BigInt(String(row.uid));
-            var qty = Math.max(1, Number(row.totalQuantity ||
+            var totalQtyBefore = Math.max(1, Number(row.totalQuantity ||
                 (row.sources || []).reduce(function (n, s) { return n + Number(s.quantity || 1); }, 0)) || 1);
+            var eligibleSources = (row.sources || []).filter(function (s) {
+                return s.source === '背包' || (g_corrosionIncludeStash && (s.source === '仓库' || s.source === '材料仓库'));
+            });
+            var submitQty = Math.max(1, Number(
+                (eligibleSources.length ? eligibleSources : (row.sources || [])).reduce(function (n, s) {
+                    return n + Number(s.quantity || 1);
+                }, 0) || totalQtyBefore
+            ) || 1);
+            submitQty = Math.min(submitQty, totalQtyBefore);
             ing.add(bridge.ingredientInfo.fields.UniqueId).writeU32(Number(uid & BigInt(0xffffffff)));
             ing.add(bridge.ingredientInfo.fields.UniqueId + 4).writeU32(Number((uid >> BigInt(32)) & BigInt(0xffffffff)));
-            ing.add(bridge.ingredientInfo.fields.Quantity).writeU32(qty);
+            ing.add(bridge.ingredientInfo.fields.Quantity).writeU32(submitQty);
             argsBuf.writePointer(ing);
             invokeExc.writePointer(ptr(0));
             bridge.runtimeInvoke(bridge.listAdd, listObj, argsBuf, invokeExc);
             if (!invokeExc.readPointer().isNull()) throw new Error('List<ExchangeIngredient>.Add 调用失败');
-            row.totalQuantity = qty;
+            row.totalQuantity = totalQtyBefore;
+            row.submittedQuantity = submitQty;
             selected.push(row);
         } catch (e) {
             corrosionLog('添加腐蚀材料失败：' + chineseError(e));
@@ -15475,7 +16059,7 @@ function finishCorrosionBatch(item) {
     response.eventId = pending.eventId;
     response.confirmedAt = Date.now();
     response.pollutionBefore = pending.pollutionBefore != null ? pending.pollutionBefore : '未知';
-    response.pollutionGain = pending.pollutionGain;
+    if (response.pollutionGain == null) response.pollutionGain = pending.pollutionGain;
     response.consumedCount = response.consumed.reduce(function (n, row) {return n + row.count;}, 0);
     var retryCount = 0;
     pending.items.forEach(function (row) {
@@ -15502,7 +16086,11 @@ function finishCorrosionBatch(item) {
         try {
             var removedUids = (response.removed || []).slice();
             (response.consumed || []).forEach(function (row) {
-                if (removedUids.indexOf(String(row.uid)) < 0) removedUids.push(String(row.uid));
+                var pendingItem = pending.items.find(function (p) { return String(p.uid) === String(row.uid); });
+                var beforeQty = pendingItem ? Number(pendingItem.totalQuantity || 1) : 1;
+                if (row.count >= beforeQty && removedUids.indexOf(String(row.uid)) < 0) {
+                    removedUids.push(String(row.uid));
+                }
             });
             var dropped = localSaveDropItems(removedUids, '自动腐蚀结算');
             if (dropped > 0) corrosionLog('本轮腐蚀已清理本地存档中 ' + dropped + ' 条失效物品记录，背包不再出现无效物品。');
@@ -15570,15 +16158,99 @@ function runAutoCorrosionPass(rows) {
         });
         if (!waitingForRetry) {
             g_corrosionBatchActive = false;
-            g_corrosionLastResult = '没有符合仓库负载阈值、保护规则与品级上限的腐蚀物品';
+            var skipDiagnosis = describeCorrosionNoCandidates(rows || []);
+            g_corrosionLastResult = skipDiagnosis.message;
+            var skipNow = Date.now();
+            if (skipDiagnosis.key !== g_corrosionLastSkipKey ||
+                    skipNow - g_corrosionLastSkipLogAt >= 300000) {
+                g_corrosionLastSkipKey = skipDiagnosis.key;
+                g_corrosionLastSkipLogAt = skipNow;
+                corrosionLog(skipDiagnosis.message);
+            }
         }
         return !waitingForRetry;
     }
+    g_corrosionLastSkipKey = '';
     if (!ensureUpdateHook()) throw new Error('无法挂载游戏主线程腐蚀队列');
     g_corrosionQueued = true;
     g_queue.push({action:'corrosionBatch', items:candidates.slice(0,9),
         backpackSpaceRecovery:g_boxCapacityBlocked === true, at:Date.now()});
     return false;
+}
+
+function describeCorrosionNoCandidates(rows) {
+    var triggerReason = (g_corrosionThresholdState && g_corrosionThresholdState.reason) || '触发条件';
+    var enabledCats = ['equipment', 'material', 'relic', 'accessory'].filter(function (k) {
+        return g_corrosionCategoryRules[k] && g_corrosionCategoryRules[k].enabled === true;
+    });
+    if (!enabledCats.length) {
+        return {
+            key: 'no-category-enabled',
+            message: '本轮腐蚀跳过：已达到条件（' + triggerReason +
+                '），但「分类别品级规则」尚未启用任何类别；请在自动腐蚀页开启至少一个类别（如装备/材料/首饰）。'
+        };
+    }
+    if (enabledCats.length === 1 && enabledCats[0] === 'relic' && g_corrosionProtectRelics) {
+        return {
+            key: 'relic-protected-conflict',
+            message: '本轮腐蚀跳过：已达到条件（' + triggerReason +
+                '），当前仅启用了「圣物」类别，但「保护圣物」开关处于开启状态会优先跳过所有圣物。'
+        };
+    }
+    var stashOnlyMatches = 0;
+    var priceUnresolved = 0;
+    var gradeTooHigh = 0;
+    var protectedCount = 0;
+    (rows || []).forEach(function (row) {
+        if (!row || !row.runtimeInfo || !row.placed || row.equipped ||
+                row.serverPending || row.deletedInServer || row.temporaryBlocked) return;
+        var cat = corrosionCategoryForRow(row);
+        var rule = g_corrosionCategoryRules[cat];
+        if (!cat || !rule || rule.enabled !== true) return;
+        var grade = Number(row.gradeValue);
+        if (!isFinite(grade) || grade > rule.maxGrade) { gradeTooHigh++; return; }
+        if (corrosionProtectedItemKey(row.itemKey, row.gradeValue) ||
+                g_synthesisIgnoreItemIds.indexOf(Number(row.itemKey)) >= 0) { protectedCount++; return; }
+        if (g_corrosionProtectPriceCny > 0) {
+            var cp = g_marketPriceItems[String(row.itemKey)] || null;
+            var cpVal = cp ? Number(cp.priceCny) : NaN;
+            var cpAt = cp ? Number(cp.updatedAt || g_marketPriceUpdatedAt) : 0;
+            if (!cp || cp.resolved !== true || !Number.isFinite(cpVal) || cpVal <= 0 ||
+                    cpAt <= 0 || Date.now() / 1000 - cpAt > 3600) {
+                priceUnresolved++;
+                return;
+            }
+            if (cpVal > g_corrosionProtectPriceCny) { protectedCount++; return; }
+        }
+        var hasStash = (row.sources || []).some(function (s) {
+            return s.source === '仓库' || s.source === '材料仓库';
+        });
+        var hasBag = (row.sources || []).some(function (s) { return s.source === '背包'; });
+        if (!g_corrosionIncludeStash && !hasBag && hasStash) stashOnlyMatches++;
+    });
+    if (!g_corrosionIncludeStash && stashOnlyMatches > 0) {
+        return {
+            key: 'stash-excluded:' + (stashOnlyMatches > 0 ? 1 : 0),
+            message: '本轮腐蚀跳过：已达到条件（' + triggerReason +
+                '），但当前仅扫描背包且背包无可腐蚀物品；仓库中存在 ' + stashOnlyMatches +
+                ' 件符合规则的物品，如需腐蚀仓库物品请开启「仓库物品参与腐蚀」。'
+        };
+    }
+    if (g_corrosionProtectPriceCny > 0 && priceUnresolved > 0) {
+        return {
+            key: 'price-cache-missing',
+            message: '本轮腐蚀跳过：已达到条件（' + triggerReason +
+                '），但有 ' + priceUnresolved +
+                ' 件物品因未命中有效报价缓存而被价格保护跳过；请在仓库页刷新报价或将保护价格设为 0。'
+        };
+    }
+    return {
+        key: 'no-matching-items:' + (g_corrosionIncludeStash ? 'all' : 'bag'),
+        message: '本轮腐蚀跳过：已达到条件（' + triggerReason +
+            '），但' + (g_corrosionIncludeStash ? '背包与仓库' : '背包') +
+            '内暂无符合品级上限与保护规则的物品（超出上限 ' + gradeTooHigh +
+            ' 件，受保护 ' + protectedCount + ' 件）。'
+    };
 }
 
 function corrosionThresholdAllows(rows) {
@@ -16411,12 +17083,6 @@ setTimeout(function () {
         corrosionLog('1.4.3 腐蚀桥接探测失败：' + chineseError(diagnosticError));
     }
 }, 5000);
-
-
-
-
-
-
 
 
 

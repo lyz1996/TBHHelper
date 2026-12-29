@@ -51,10 +51,46 @@ PE 图标修改应只作用于 bootloader stub，再拼回原归档 overlay，�
 
 ## v1.4.3.10 界面样式重构（HeroUI 浅色主题 · HeroUI Blue / Zinc）
 
-只改 `ui_replacement.py` 的 `_configure_theme` / `_build_ui` 视觉层，以及包装入口 `reset_hook_entry_src.py` 中「重置数据」按钮的 4 个颜色（需重跑 `build_wrapper_entry.py` 重新注入）；**未改任何事件绑定、变量、控件树、响应式重排或字体字号**；顶层仍只有 `main` / `_configure_theme` / `_build_ui` 三个函数。颜色 token、组件规则与维护约束见 `docs/UI-STYLE.md`。
+只改 `ui_replacement.py` 的 `_configure_theme` / `_build_ui` 视觉层，以及包装入口 `reset_hook_entry_src.py` 中「重置数据」按钮的 4 个颜色（需重跑 `build_wrapper_entry.py` 重新注入）；**未改任何事件绑定、变量、控件树、响应式重排或字体字号**；顶层仍只有 `main` / `_configure_theme` / `_build_ui` 三个函数。颜色 token、组件规则与维护约束见 `docs/legacy/UI-STYLE-tk.md`（v1.4.3.10 历史界面；v1.4.3.11 起为新 HeroUI 客户端）。
 
 - **配色体系**：画布 zinc-100 `#F4F4F5` + 白卡片/侧栏/顶栏 `#FFFFFF` + 1px `#E4E4E7` hairline；HeroUI 蓝主色 `#006FEE`（hover `#005BC4` / pressed `#004493` / soft `#E6F1FE` / 小字蓝 `#005BC4` / deep `#004493`）；文字 `#18181B / #52525B / #6B6B75`（白、画布、选中蓝三底 ≥4.5:1，文本弱色由 `#71717A` 加深至 `#6B6B75` 解决选中行对比度）；状态四件套 success `#0E793C/#E8FAF0`、warning `#8A4B08/#FEF3D6`、danger `#C20E4D/#FEE7EF`；旧键（`ink*`/`accent*`/`cool*` 等）全部保留并映射到 primary 族。
 - **按钮与焦点**：`Accent`=实心蓝；`TButton`/`Utility`=白底描边（`relief='solid'`，hover 边 `#BFDBFE`，focus 蓝环）；`Ghost`/`GhostDanger`/`Sponsor` 焦点统一 2px 蓝环；`Danger` pressed 边 Deep 红；`style.map` 改 first-match 顺序 `disabled → focus → pressed → active`（修复 clam 旧 bug：pressed 从未显示）；`TCheckbutton` 焦点 = `primary_soft` 底 + `primary_text` 字双信号，行高不变。
 - **圆角卡片（路线 C）**：`_configure_theme` 用 PIL（无 ImageDraw，SDF 逐像素 + 4× 超采样 BOX 缩回）生成 4 张 12×12 角贴图（radius 10、1px 边、弧内 alpha=0 不遮正文、角外烘画布色），`card()` 用 4 角 `tk.Label` + 4 条 1px `tk.Frame` 直边全部 `place()`、`takefocus=0`；`box` 为 `tk.Frame(highlightthickness=0)`，`inside` padding 原值 +1 保外框几何不变；`radius=0` 或缺贴图回退旧直角 `tk.Frame(highlight)` 路径。**路线 A（四角遮罩 Canvas）实测双线（`box` highlight 环被子窗口裁剪盖不住）；路线 B（ttk 9-slice 图片元素）实测启动 6s→64s、30 卡 `root.update()` 4.9s vs 路线 C 0.9s，均淘汰**。
 - **其它**：KPI `CardValue` 改 `#18181B`；仓库页「查询报价」`Accent→Utility`（每屏实心蓝 ≤2）；导航选中 `#E6F1FE` 底 + 3px `#006FEE` 条 + `#004493` 粗体（两处逐字一致）；开关 `switch_specs` 换蓝轨道 `#006FEE` / 关 `#D4D4D8`；三套 Treeview 表头 `#F4F4F5`/`#52525B`、选中 `#E6F1FE`（`foreground=[]` 保留）；仓库 Canvas 卡选中 `#E6F1FE` + 2px 蓝描边、hover 只改 fill 不动 outline、混色基准取 `panel` token；统计 tab 四行语义（未选中画布色 / 选中下 2 行主色）；腐蚀/状态 tag 用 soft 底深字；日志等宽 9pt 底 `#F4F4F5`；重置按钮 danger-soft（`#FEE7EF/#C20E4D/#FBD9E5`）。
 - **质量与验证**：颜色对比度按 WCAG 三底契约实测（最差 `text_weak` 选中蓝 4.61、品质色天界 4.69，传奇调深为 `#B23A0A`）；clam 实测结论（`relief='flat'` 不画边框、不设 `focuscolor` 默认黑环、map first-match）已固化；实机 1516×989 巡检 10 页 + 圆角 400% 放大（`corner-400pct.png`）无锯齿/无双线/直边接缝无缝；启动 7s。构建链同 v1.4.3.9（`BUILD_VERSION='1.4.3.10'`），产物 `TBH助手-143-fix19.exe`（103,826,118 B，PE FileVersion/ProductVersion=1.4.3.10）。
+
+## v1.4.3.11 HeroUI 客户端重构（深色玻璃控制台）
+
+可见客户端改为 **React 19 + HeroUI v3.2.9 + Tailwind 4 + Recharts + Lucide**，源码位于仓库根目录 `webui/`。视觉参考 HeroUI Pro 展示页的深色玻璃仪表盘：深蓝黑渐变画布 + 粉色/紫色/青色环境光晕、半透明圆角卡片、紫蓝渐变主按钮与柔和描边。
+
+- **入口变化**：`ui_replacement.py` 顶层仍只有 `main` / `_configure_theme` / `_build_ui`；新的 `main` 在 `App` 初始化后加载 `webui/host.py`、保持 Tk 窗口隐藏并启动本地桥接。`_configure_theme` / `_build_ui` 及原控制器逻辑保持不变。
+- **桥接**：`webui/host.py` 运行在控制器进程内，启动 `127.0.0.1` 随机端口 HTTP（自定义 `socket` HTTP/1.0 实现，不依赖发布包缺失的 `http.server` / `socketserver` / `webbrowser`）；每个动作经队列投递到 Tk 主线程执行原变量/回调。一次性 token 保护 `/api/state`、`/api/action`、`/api/window/drag` 与 `/api/icon/`。
+- **无边框窗口**：优先启动 `webui/shell/TBHWebShell.exe`（WebView2，无系统标题栏，1516×989；源码和编译脚本在 `maintenance/direct-connect/webview_shell/`）。顶栏通过 `window.*` 动作与本机 `/api/window/drag` 负责拖动、最小化、最大化/还原与关闭；关闭窗口后驻留托盘。WebView2 初始化失败（非零退出码）、启动超时或外壳缺失时回退 Microsoft Edge `--app`；无 Edge 时用 `os.startfile` 退回默认浏览器。无托盘时关闭窗口 5 秒后自动退出。
+- **移除观星**：新界面无对应导航/页面；启动时强制关闭 `drop_preview_var`，写入 `showDropPreview=false` 并移除 `lastAutomationSettings.showDropPreview`。新托盘不含预览项。
+- **保留核心**：自动开箱、自动腐蚀、自动存仓、数据统计仍由原控制器执行；设置保存、统计读取、物品忽略清单、门票门槛等通过原回调/配置完成。
+- **旧界面回退**：`webui` 资源缺失、`host.py` 加载失败或桥接启动失败时恢复显示原 Tk 窗口；`messagebox` 代理在新界面下把提示转成 toast。
+- **构建**：先 `cd webui && npm run build`，运行 `maintenance/direct-connect/webview_shell/build.ps1`，再用 `.workbuddy/tools/py3146/python.exe .workbuddy/tools/build_hero_ui_release.py` 生成 `dist/TBH助手-1.4.3.11-HeroUI.exe`。构建脚本会重新注入 UI/入口包装、把 `webui/host.py` + `auto_synthesis_frida.js` + `webui/dist/**` + `webui/shell/**` 写入归档，用 `resources/imgs/tbh-helper-pixel.ico` 替换归档图标，并更新 PE 版本与 EXE 图标。
+- **界面收尾**：可见界面铺满窗口（无外框留白与圆角）、底部提示居中；任务栏/托盘/EXE 统一使用 TBH 像素助手图标；账号、设置、仓库、地图与说明等主要界面将宿主机、沙盒、实例、进程、PID 等术语改写为本机游戏、多开游戏、账号、游戏窗口与已连接等白话。腐蚀保护清单新增「保护圣物」（Frida 侧随包脚本同步生效）；南瓜灯峡谷/杰克入场券入口已从可见界面隐藏，底层配置与逻辑保留。
+- **验证**：真实 EXE 启动后确认隐藏 Tk、无边框 WebView2 外壳与 API 正常；无系统标题栏，顶栏窗口拖动、双击最大化/还原、最小化/最大化/关闭与尺寸恢复经过验证；通过界面实际操作验证自动开箱开关、合成品级、开箱间隔、合成忽略清单、统计重置、多开窗口选择、图标接口与退出动作；未连接游戏以避免与本机运行中的旧助手重复操作。详见 [v1.4.3.11 发布说明](../../docs/RELEASE-v1.4.3.11.md) 与 [界面样式说明](../../docs/UI-STYLE.md)。
+
+## compat9 新版地图/门票与副本宝箱自动化（2026-12-29）
+
+构建标签 `20261229-build143-compat9`，在 `compat8` 与 HeroUI 客户端基础上新增游戏 1.4.3 新版副本与宝箱支持：
+
+- **自动开箱接入 `EBoxType` 3–6**：`BOX_TYPE_NAMES`、`scanBoxSnapshot143()`、`scanBoxSnapshot()` 与 `scanCurrentBoxSnapshot()` 均已扩展支持 `3=丰饶宝箱`、`4=镀金宝箱`、`5=闪耀裂隙宝箱`、`6=璀璨裂隙宝箱`，`callStageBoxAutoOpen()` 优先清理副本/裂隙宝箱避免触及 20 箱上限；开箱产物经 `SteamInventoryAdapter.oxy()` delta（含裂隙不可交易装备）写入掉落统计。
+- **1.4.3 关卡入口桥接**：`resolveAutoBossStageBridge()` 优先识别 1.4.3 嵌套类 `zt.zn`：
+  - 普通/污染 Boss（`StageType 1/3`）：`zt.zn.nde(int)`（`0x9993E0`）、`zt.zn.nds(StageCache)`（`0x99AD50`）、`zt.zn.ndt(StageCache)`（`0x99AEB0`）、`zt.zn.ndu(StageCache, Action<bool>)`（`0x99B130`），成功回调使用 `StageNode.<>c.jst(bool)`（`<>9__22_3`）。
+  - 丰饶（材料副本，`StageType 6`）与镀金（金币副本，`StageType 7`）：通过 `zt.zn.mza(int stageKey, EToastType)`（`0x98D910`）进入；读取 `CommonSaveData.maxCompletedStage` 与 `materialDungeonClearedTier` / `goldDungeonClearedTier` 自动判定当前可进的最高阶段（`min(3, cleared + 1)`），支持地图页独立配置「最高可进 / 1–3 阶段」。
+  - 闪耀裂隙（`StageType 5`）与璀璨裂隙（`StageType 8`）：通过 `zt.zn.myk()` / `zt.zn.myl()` 读取当前地图可进的最高等级裂隙关卡号，由 `StageManager.koj()`（`0x8B7790`）与 `StageManager.kok()`（`0x8B78A0`）原生入口进图。
+- **合并计数与保护**：可交易与不可交易灵魂石合并计数（`190xxx+195xxx`、`1912xx+1952xx`、`1913xx+1953xx`）；空灵魂石与灵魂石碎片仅作为制作材料不触发进图，且继续受腐蚀「跳过灵魂石」保护（前缀 `19` 统一保护）。
+- **实时污染度直读修复**：`readLivePollution143()` 直接通过 1.4.3 嵌套类 `zt.Plaguelands.bwue`（`zt.PlaguelandsController`）调用 `mfp(qt.isn())`（按服务器实时时间计算当前污染度，回退 `zt.yf.mgh()` 解密 `ObscuredLong`），不再等待首次服务器初始化/腐蚀回包，彻底解决「污染度读取失败」问题。
+- **只读实机验证**：在运行的 `TaskBarHero` 进程上无 Hook 只读验证全部 1.4.3 入口方法、原生回调委托、`CommonSaveData` 通关阶段（`maxCompletedStage=4310`，折磨 3 阶段自动解析为 `401143`/`402143`）、7 类宝箱快照、合并门票计数与实时污染度直读均正常。
+
+## compat10 自动腐蚀链路与产物命名优化（v1.4.3.12，2026-12-29）
+
+构建标签 `20261229-build143-compat10`，产物统一命名为 `dist/TBH助手-{VERSION}.exe`（`dist/TBH助手-1.4.3.12.exe`，不再附带 `-HeroUI` 后缀）：
+
+- **修复保护圣物失效 Bug**：`corrosionProtectedItemKey()` 原使用 `id.substring(0, 2) === '7'`（2 位前缀永远不等于 `'7'`），导致 `7xxxxx` 圣物未被保护，现改为 `/^7[0-9]/.test(id)`，与 `corrosionCategoryForRow()` 一致。
+- **修复规则变更冷却延迟**：`startLoop()` 在自动腐蚀处于开启状态时重置 `g_corrosionNextCheckAt = 0`，修改类别规则、最高品级、仓库参与开关或阈值后立即生效，不再等待原间隔计时器。
+- **修复跳过无提示问题**：新增 `describeCorrosionNoCandidates()`，当已达触发条件但无可腐蚀候选时，通过 `本轮腐蚀跳过：...`（命中控制器可见日志白名单 `本轮腐蚀`）节流写入运行日志，明确区分未启用类别、仓库物品未参与、圣物保护冲突、价格缓存缺失与品级上限/保护清单过滤；前端自动腐蚀页与总览页同步增加醒目提示。
+- **修复堆叠材料部分腐蚀与污染增量回传**：`processCorrosionBatch()` 仅按允许来源（仅背包或含仓库/材料仓库）计算提交数量，同时保留 `totalQuantity` 作为腐蚀前总数量；`finishCorrosionBatch()` 仅对完全移除的 UID 调用 `localSaveDropItems()`，并修复 `response.pollutionGain` 被 `pending.pollutionGain`（`null`）覆盖的问题。
