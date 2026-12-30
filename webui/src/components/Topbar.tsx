@@ -27,7 +27,7 @@ import { useApp } from "../app-context";
 import { pageMeta } from "../lib/format";
 import { ConfirmModal, StatusDot } from "./primitives";
 
-const RELEASE_URL = "https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/latest";
+const RELEASE_URL = "https://github.com/lyz1996/TBHHelper/releases/latest";
 const SUPPORT_URL = "https://ifdian.net/a/yumizhou";
 const INTERACTIVE_SELECTOR =
   "button, a, input, select, textarea, [role='button'], [role='switch'], [role='tab'], [role='combobox'], [role='menuitem']";

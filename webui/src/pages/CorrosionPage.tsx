@@ -387,7 +387,7 @@ export function CorrosionPage() {
         <FilterMatrixCard
           mode="corrosion"
           title="腐蚀选品矩阵（等级 × 品级）"
-          subtitle="与游戏 1.4.3「自动填充设置」逻辑一致，按类别、等级与品级精确勾选可腐蚀范围；上方「保护清单」与「保护价格」仍优先生效。"
+          subtitle="与游戏 1.4.4「自动填充设置」逻辑一致，按类别、等级与品级精确勾选可腐蚀范围；上方「保护清单」与「保护价格」仍优先生效。"
           matrix={config.corrosionMatrix}
           notice={
             relicProtectConflict ? (

@@ -117,6 +117,15 @@ function ItemCard({ row, onOpen }: { row: WarehouseRow; onOpen: () => void }) {
   );
 }
 
+const DEPOSIT_MIN_GRADE_OPTIONS: Array<{ value: number; label: string }> = [
+  { value: 0, label: "全部品级" },
+  { value: 3, label: "传奇及以上" },
+  { value: 4, label: "不朽及以上" },
+  { value: 5, label: "至宝及以上" },
+  { value: 6, label: "超凡及以上" },
+  { value: 7, label: "天界及以上" },
+];
+
 export function WarehousePage() {
   const { state, act, preview } = useApp();
   const { config, warehouse } = state;
@@ -248,11 +257,11 @@ export function WarehousePage() {
               <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
                 <SettingSwitch
                   label="自动存放背包物品"
-                  description="执行优先级最低（腐蚀 > 合成 > 存仓）：按设定间隔搬运背包物品，主动避让待腐蚀物品并在腐蚀/合成/开箱期间让路；拥有材料仓库 DLC 时材料优先存入材料仓库，其余按顺序存入已解锁的普通仓库页。"
+                  description="执行优先级最低（腐蚀 > 合成 > 存仓）：按设定间隔搬运背包物品，主动避让待腐蚀与待合成物品，并按下方最低品级门槛过滤低品级装备/饰品；拥有材料仓库 DLC 时材料优先存入材料仓库，其余严格仅存入已解锁的普通仓库页。"
                   checked={config.autoDeposit}
                   onChange={(value) => void act("config.set", { key: "autoDeposit", value })}
                 />
-                <div className="grid gap-3 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-end">
+                <div className="grid gap-3 sm:grid-cols-[150px_190px_minmax(0,1fr)] sm:items-end">
                   <NumberInput
                     label="存仓间隔"
                     value={config.autoDepositIntervalMinutes}
@@ -263,8 +272,25 @@ export function WarehousePage() {
                       void act("config.set", { key: "autoDepositIntervalMinutes", value })
                     }
                   />
-                  <p className="pb-2.5 text-[0.65rem] leading-relaxed text-white/34">
-                    当前设定：每 {config.autoDepositIntervalMinutes} 分钟尝试存仓一次。实际搬运数量受仓库剩余空间与游戏规则限制。
+                  <InlineSelect
+                    label="装备/饰品最低存仓品级"
+                    value={
+                      (
+                        DEPOSIT_MIN_GRADE_OPTIONS.find(
+                          (item) => item.value === config.autoDepositMinGrade,
+                        ) ?? DEPOSIT_MIN_GRADE_OPTIONS[1]
+                      ).label
+                    }
+                    options={DEPOSIT_MIN_GRADE_OPTIONS.map((item) => item.label)}
+                    onChange={(label) => {
+                      const picked = DEPOSIT_MIN_GRADE_OPTIONS.find((item) => item.label === label);
+                      if (picked) {
+                        void act("config.set", { key: "autoDepositMinGrade", value: picked.value });
+                      }
+                    }}
+                  />
+                  <p className="pb-2 text-[0.64rem] leading-relaxed text-white/36">
+                    每 {config.autoDepositIntervalMinutes} 分钟存仓一次；低于门槛的装备/饰品留在背包等腐蚀或合成，不占仓库格（材料/圣物/门票不受此门槛限制）。
                   </p>
                 </div>
               </div>

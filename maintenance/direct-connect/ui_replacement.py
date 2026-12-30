@@ -680,11 +680,14 @@ def _build_ui(self):
         'tradeShipLockedUids': [],
         'tradeShipDeferredItems': [],
         'autoUpdateCheck': True,
+        'autoBossContinuousBattle': False,
+        'bossTicketCheckIntervalSeconds': 60,
         'bossTicketCheckIntervalMinutes': 1,
         'mapSwitchMinimumIntervalSeconds': 10,
         'autoPlagueMapEnabled': False,
         'autoPlagueDifficulty': 3,
         'autoPlagueStageNo': 1,
+        'autoPlagueCheckIntervalSeconds': 60,
         'autoPlagueCheckIntervalMinutes': 1,
         'corrosionMinimumIntervalMinutes': 5,
         'corrosionWarehouseThresholdPercent': 50,
@@ -2900,7 +2903,7 @@ def _build_ui(self):
     self.header_links = ttk.Frame(title_box, style='Header.TFrame')
     self.header_links.grid(row=1, column=1, sticky='w', padx=(14, 0))
     self.github_release_button = ttk.Button(self.header_links, text='GitHub 发布页', style='Ghost.TButton',
-        command=lambda: self._open_external_link('https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/latest'))
+        command=lambda: self._open_external_link('https://github.com/lyz1996/TBHHelper/releases/latest'))
     self.github_release_button.pack(side='left', padx=(0, 5))
     self.sponsor_button = ttk.Button(self.header_links, text='♥ 支持', style='Sponsor.TButton',
         command=lambda: self._open_external_link('https://ifdian.net/a/yumizhou'))
@@ -3395,10 +3398,28 @@ def _build_ui(self):
     map_columns.columnconfigure(1, weight=1)
     challenge_box, challenge_body = card(map_columns, '门票挑战与 Boss', '各类门票库存严格大于对应门槛时进入目标关卡；入场后由游戏持续战斗，助手不会重复提交挑战。')
     challenge_box.grid(row=0, column=0, sticky='nsew', padx=(0, 6), pady=(0, 16))
+    def resolve_interval_seconds(cfg_obj, sec_key, ms_key, min_key, default_sec=60, min_sec=6, max_sec=86400):
+        raw_sec = cfg_obj.get(sec_key) if isinstance(cfg_obj, dict) else None
+        if raw_sec is not None and str(raw_sec).strip() != '':
+            return max(min_sec, min(max_sec, safe_int(raw_sec, default_sec)))
+        raw_ms = cfg_obj.get(ms_key) if isinstance(cfg_obj, dict) else None
+        if raw_ms is not None and str(raw_ms).strip() != '':
+            ms_val = safe_int(raw_ms, default_sec * 1000)
+            if ms_val > 0:
+                return max(min_sec, min(max_sec, int(round(ms_val / 1000.0))))
+        raw_min = cfg_obj.get(min_key) if isinstance(cfg_obj, dict) else None
+        if raw_min is not None and str(raw_min).strip() != '':
+            return max(min_sec, min(max_sec, safe_int(raw_min, 1) * 60))
+        return default_sec
+
     self.auto_boss_var = tk.BooleanVar(value=bool(self.cfg.get('autoBoss', False)) if self.license_valid else False)
     self.auto_boss_switch = ttk.Checkbutton(challenge_body, text='启用门票关卡自动挑战', variable=self.auto_boss_var, command=self.apply_runtime_config)
     self.auto_boss_switch.pack(anchor='w', pady=3)
     self.runtime_controls.append((self.auto_boss_switch, 'normal'))
+    self.auto_boss_continuous_battle_var = tk.BooleanVar(value=bool(self.cfg.get('autoBossContinuousBattle', False)))
+    self.auto_boss_continuous_battle_switch = ttk.Checkbutton(challenge_body, text='开启连战（自动重试）', variable=self.auto_boss_continuous_battle_var, command=self.apply_runtime_config)
+    self.auto_boss_continuous_battle_switch.pack(anchor='w', pady=3)
+    self.runtime_controls.append((self.auto_boss_continuous_battle_switch, 'normal'))
     self.auto_halloween_event_var = tk.BooleanVar(value=bool(self.cfg.get('autoHalloweenEvent', False)) if self.license_valid else False)
     dungeon_tier_labels = {0: '最高可进', 1: '1 阶段', 2: '2 阶段', 3: '3 阶段'}
     self.material_dungeon_tier_var = tk.StringVar(
@@ -3410,9 +3431,10 @@ def _build_ui(self):
     ttk.Button(challenge_body, text='分别设置门票数量  →', style='Utility.TButton', command=self.open_challenge_settings).pack(anchor='w')
     ticket_interval_row = ttk.Frame(challenge_body, style='Panel.TFrame')
     ticket_interval_row.pack(anchor='w', fill='x', pady=(9, 0))
-    ttk.Label(ticket_interval_row, text='门票检测间隔（分钟）', style='PanelMuted.TLabel').pack(side='left', padx=(0, 7))
-    self.ticket_check_interval_var = tk.StringVar(value=str(self.cfg.get('bossTicketCheckIntervalMinutes', 1)))
-    self.ticket_check_interval_spin = ttk.Spinbox(ticket_interval_row, from_=1, to=1440, width=6, textvariable=self.ticket_check_interval_var, command=self.on_rule_changed)
+    ttk.Label(ticket_interval_row, text='门票检测间隔（秒）', style='PanelMuted.TLabel').pack(side='left', padx=(0, 7))
+    self.ticket_check_interval_var = tk.StringVar(value=str(resolve_interval_seconds(
+        self.cfg, 'bossTicketCheckIntervalSeconds', 'bossTicketCheckIntervalMs', 'bossTicketCheckIntervalMinutes', 60, 6, 86400)))
+    self.ticket_check_interval_spin = ttk.Spinbox(ticket_interval_row, from_=6, to=86400, width=6, textvariable=self.ticket_check_interval_var, command=self.on_rule_changed)
     self.ticket_check_interval_spin.pack(side='left')
     self.ticket_check_interval_spin.bind('<Return>', lambda _event: self.on_rule_changed())
     self.ticket_check_interval_spin.bind('<FocusOut>', lambda _event: self.on_rule_changed())
@@ -3455,9 +3477,10 @@ def _build_ui(self):
     self.runtime_controls.extend(((self.auto_plague_difficulty_combo, 'readonly'), (self.auto_plague_stage_spin, 'normal')))
     plague_interval_row = ttk.Frame(plague_body, style='Panel.TFrame')
     plague_interval_row.pack(anchor='w', fill='x', pady=(7, 0))
-    ttk.Label(plague_interval_row, text='地图检测间隔（分钟）', style='PanelMuted.TLabel').pack(side='left', padx=(0, 7))
-    self.auto_plague_interval_var = tk.StringVar(value=str(self.cfg.get('autoPlagueCheckIntervalMinutes', 1)))
-    self.auto_plague_interval_spin = ttk.Spinbox(plague_interval_row, from_=1, to=1440, width=6,
+    ttk.Label(plague_interval_row, text='地图检测间隔（秒）', style='PanelMuted.TLabel').pack(side='left', padx=(0, 7))
+    self.auto_plague_interval_var = tk.StringVar(value=str(resolve_interval_seconds(
+        self.cfg, 'autoPlagueCheckIntervalSeconds', 'autoPlagueCheckIntervalMs', 'autoPlagueCheckIntervalMinutes', 60, 6, 86400)))
+    self.auto_plague_interval_spin = ttk.Spinbox(plague_interval_row, from_=6, to=86400, width=6,
         textvariable=self.auto_plague_interval_var, command=self.on_rule_changed)
     self.auto_plague_interval_spin.pack(side='left')
     self.auto_plague_interval_spin.bind('<Return>', lambda _event: self.on_rule_changed())
@@ -3504,6 +3527,7 @@ def _build_ui(self):
     deposit_interval_row.pack(anchor='w', fill='x', pady=(0, 7))
     ttk.Label(deposit_interval_row, text='存仓间隔（分钟）', style='PanelMuted.TLabel').pack(side='left', padx=(0, 7))
     self.auto_deposit_interval_var = tk.StringVar(value=str(self.cfg.get('autoDepositIntervalMinutes', 10)))
+    self.auto_deposit_min_grade_var = tk.StringVar(value=str(max(0, min(9, safe_int(self.cfg.get('autoDepositMinGrade'), 3)))))
     self.auto_deposit_interval_spin = ttk.Spinbox(deposit_interval_row, from_=1, to=1440, width=6, textvariable=self.auto_deposit_interval_var, command=self.on_rule_changed)
     self.auto_deposit_interval_spin.pack(side='left')
     self.auto_deposit_interval_spin.bind('<Return>', lambda _event: self.on_rule_changed())
@@ -3813,7 +3837,7 @@ def _build_ui(self):
         command=lambda: self.check_github_update(manual=True))
     self.update_check_button.pack(side='left')
     ttk.Button(update_actions, text='打开发布页', style='Utility.TButton',
-        command=lambda: self._open_external_link('https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/latest')).pack(side='left', padx=7)
+        command=lambda: self._open_external_link('https://github.com/lyz1996/TBHHelper/releases/latest')).pack(side='left', padx=7)
     self.update_status_var = tk.StringVar(value='尚未检测')
     ttk.Label(update_body, textvariable=self.update_status_var, style='PanelMuted.TLabel',
         wraplength=1000).pack(anchor='w', pady=(8, 0))
@@ -4014,6 +4038,7 @@ def _build_ui(self):
             'extraDepositItemIds': [],
             'autoDepositIntervalMinutes': read_minutes(self.auto_deposit_interval_var, 10),
             'autoDepositCooldownMs': read_minutes(self.auto_deposit_interval_var, 10) * 60000,
+            'autoDepositMinGrade': max(0, min(9, safe_int(self.auto_deposit_min_grade_var.get(), 3))),
             'autoBoxCheckIntervalMinutes': read_minutes(self.auto_box_interval_var, 1),
             'boxScanIntervalMs': read_minutes(self.auto_box_interval_var, 1) * 60000,
             'boxOpenDelayMs': 1800,
@@ -4027,8 +4052,9 @@ def _build_ui(self):
                 self.auto_trade_ship_max_price_var.get(), 0.0),
             'tradeShipLockedUids': trade_ship_locked_uids,
             'tradeShipDeferredItems': deferred_items,
-            'bossTicketCheckIntervalMinutes': read_minutes(self.ticket_check_interval_var, 1),
-            'bossTicketCheckIntervalMs': read_minutes(self.ticket_check_interval_var, 1) * 60000,
+            'autoBossContinuousBattle': self.auto_boss_continuous_battle_var.get() is True,
+            'bossTicketCheckIntervalSeconds': max(6, min(86400, safe_int(self.ticket_check_interval_var.get(), 60))),
+            'bossTicketCheckIntervalMs': max(6, min(86400, safe_int(self.ticket_check_interval_var.get(), 60))) * 1000,
             'materialDungeonTier': {'最高可进': 0, '1 阶段': 1, '2 阶段': 2, '3 阶段': 3}.get(
                 self.material_dungeon_tier_var.get(), 0),
             'goldDungeonTier': {'最高可进': 0, '1 阶段': 1, '2 阶段': 2, '3 阶段': 3}.get(
@@ -4037,8 +4063,8 @@ def _build_ui(self):
             'autoPlagueMapEnabled': self.auto_plague_map_var.get() is True,
             'autoPlagueDifficulty': {'噩梦': 1, '地狱': 2, '折磨': 3}.get(self.auto_plague_difficulty_var.get(), 3),
             'autoPlagueStageNo': max(1, min(20, safe_int(self.auto_plague_stage_var.get(), 1))),
-            'autoPlagueCheckIntervalMinutes': read_minutes(self.auto_plague_interval_var, 1),
-            'autoPlagueCheckIntervalMs': read_minutes(self.auto_plague_interval_var, 1) * 60000,
+            'autoPlagueCheckIntervalSeconds': max(6, min(86400, safe_int(self.auto_plague_interval_var.get(), 60))),
+            'autoPlagueCheckIntervalMs': max(6, min(86400, safe_int(self.auto_plague_interval_var.get(), 60))) * 1000,
             'corrosionMinimumIntervalMinutes': read_minutes(self.corrosion_interval_var, 5),
             'corrosionMinimumIntervalMs': read_minutes(self.corrosion_interval_var, 5) * 60000,
             'corrosionWarehouseThresholdPercent': max(1, min(100, safe_int(self.corrosion_warehouse_threshold_var.get(), 50))),
@@ -4069,12 +4095,15 @@ def _build_ui(self):
         self.auto_update_check_var.set(self.cfg.get('autoUpdateCheck', True) is not False)
         self.synthesis_stash_var.set(self.cfg.get('synthesisIncludeStash') is True)
         self.auto_deposit_interval_var.set(str(self.cfg.get('autoDepositIntervalMinutes', 10)))
+        self.auto_deposit_min_grade_var.set(str(max(0, min(9, safe_int(self.cfg.get('autoDepositMinGrade'), 3)))))
         self.auto_box_interval_var.set(str(self.cfg.get('autoBoxCheckIntervalMinutes', 1)))
         self.auto_trade_ship_interval_var.set(str(self.cfg.get('autoTradeShipIntervalMinutes', 1)))
         self.auto_trade_ship_price_mode_var.set('最高价优先' if self.cfg.get('autoTradeShipPriceMode') == 'highest' else '价格区间')
         self.auto_trade_ship_min_price_var.set(str(normalize_nonnegative_float(self.cfg.get('autoTradeShipMinPriceCny'), 1.0)))
         self.auto_trade_ship_max_price_var.set(str(normalize_nonnegative_float(self.cfg.get('autoTradeShipMaxPriceCny'), 0.0)))
-        self.ticket_check_interval_var.set(str(self.cfg.get('bossTicketCheckIntervalMinutes', 1)))
+        self.auto_boss_continuous_battle_var.set(bool(self.cfg.get('autoBossContinuousBattle', False)))
+        self.ticket_check_interval_var.set(str(resolve_interval_seconds(
+            self.cfg, 'bossTicketCheckIntervalSeconds', 'bossTicketCheckIntervalMs', 'bossTicketCheckIntervalMinutes', 60, 6, 86400)))
         dungeon_tier_labels = {0: '最高可进', 1: '1 阶段', 2: '2 阶段', 3: '3 阶段'}
         self.material_dungeon_tier_var.set(dungeon_tier_labels.get(
             max(0, min(3, safe_int(self.cfg.get('materialDungeonTier'), 0))), '最高可进'))
@@ -4085,7 +4114,8 @@ def _build_ui(self):
         self.auto_plague_difficulty_var.set({1: '噩梦', 2: '地狱', 3: '折磨'}.get(
             max(1, min(3, safe_int(self.cfg.get('autoPlagueDifficulty'), 3))), '折磨'))
         self.auto_plague_stage_var.set(str(max(1, min(20, safe_int(self.cfg.get('autoPlagueStageNo'), 1)))))
-        self.auto_plague_interval_var.set(str(self.cfg.get('autoPlagueCheckIntervalMinutes', 1)))
+        self.auto_plague_interval_var.set(str(resolve_interval_seconds(
+            self.cfg, 'autoPlagueCheckIntervalSeconds', 'autoPlagueCheckIntervalMs', 'autoPlagueCheckIntervalMinutes', 60, 6, 86400)))
         self.corrosion_interval_var.set(str(self.cfg.get('corrosionMinimumIntervalMinutes', 5)))
         self.corrosion_warehouse_threshold_var.set(str(self.cfg.get('corrosionWarehouseThresholdPercent', 50)))
         self.corrosion_pollution_threshold_var.set(str(max(0, min(1000000, safe_int(self.cfg.get('corrosionPollutionThreshold'), 300)))))
@@ -4560,7 +4590,7 @@ def _build_ui(self):
                 # endpoint is limited to 60 requests/hour per IP and returns
                 # 403 for users behind a shared address.
                 request = urllib.request.Request(
-                    'https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases.atom',
+                    'https://github.com/lyz1996/TBHHelper/releases.atom',
                     headers={'User-Agent': 'TBHHelper', 'Accept': 'application/atom+xml'})
                 with urllib.request.urlopen(request, timeout=15) as response:
                     content = response.read(1024 * 1024 + 1)
@@ -4572,10 +4602,10 @@ def _build_ui(self):
                     links = entry.findall('atom:link', namespace)
                     link = next((item for item in links if item.get('rel', 'alternate') == 'alternate'), None)
                     url = str(link.get('href') or '') if link is not None else ''
-                    prefix = 'https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/tag/'
-                    if not url.startswith(prefix):
+                    marker = '/releases/tag/'
+                    if marker not in url:
                         continue
-                    tag = url[len(prefix):]
+                    tag = url.split(marker, 1)[1].split('?', 1)[0].strip('/')
                     if not re.fullmatch(r'v?[0-9]+(?:[.][0-9]+){1,3}', tag):
                         continue
                     body = entry.findtext('atom:content', default='', namespaces=namespace)
@@ -4632,7 +4662,7 @@ def _build_ui(self):
                     parent=self)
                 if answer:
                     self._open_external_link(str(release.get('html_url') or
-                        'https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/latest'))
+                        'https://github.com/lyz1996/TBHHelper/releases/latest'))
 
             try:
                 self.after(0, apply)

@@ -64,6 +64,7 @@ export interface ConfigState {
   autoBoxCheckIntervalMinutes: number;
   autoDeposit: boolean;
   autoDepositIntervalMinutes: number;
+  autoDepositMinGrade: number;
   mainEnabled: boolean;
   sameLevelSynthesis: boolean;
   synthesisIncludeStash: boolean;
@@ -83,15 +84,16 @@ export interface ConfigState {
   autoTradeShipMinPriceCny: number;
   autoTradeShipMaxPriceCny: number;
   autoBoss: boolean;
+  autoBossContinuousBattle: boolean;
   autoHalloweenEvent: boolean;
   materialDungeonTier: string;
   goldDungeonTier: string;
-  bossTicketCheckIntervalMinutes: number;
+  bossTicketCheckIntervalSeconds: number;
   mapSwitchMinimumIntervalSeconds: number;
   autoPlagueMap: boolean;
   autoPlagueDifficulty: string;
   autoPlagueStageNo: number;
-  autoPlagueCheckIntervalMinutes: number;
+  autoPlagueCheckIntervalSeconds: number;
   synthesisCategories: Record<"equipment" | "accessory" | "material", GradeRule>;
   corrosionRules: Record<string, GradeRule>;
   corrosionMatrix: FilterMatrix;

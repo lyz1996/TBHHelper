@@ -1,14 +1,14 @@
 # TBH助手直连版使用说明
 
-当前版本 v1.4.3.14（基于上游 v1.3.85，适配游戏 Ver 1.4.3），Windows x64。发布产物：`TBH助手-1.4.3.14.exe`。
+当前版本 v1.4.4.1（基于上游 v1.3.85，适配游戏 Ver 1.4.4），Windows x64。发布产物：`TBH助手-1.4.4.1.exe`。
 下载地址：
-- GitHub Releases：https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/tag/v1.4.3.14
-- Gitee 发行版：https://gitee.com/Lyz515524127/tbhhelper/releases/tag/v1.4.3.14
+- GitHub Releases：https://github.com/lyz1996/TBHHelper/releases/tag/v1.4.4.1
+- Gitee 发行版：https://gitee.com/Lyz515524127/tbhhelper/releases/tag/v1.4.4.1
 
 ## 首次运行
 
-1. 解压至可写文件夹，从 Steam 启动游戏。
-2. 运行 TBH助手-1.4.3.14.exe（由于是单文件打包并挂载游戏进程，杀毒软件 / Windows Defender 可能会误报，放行即可；如果游戏以管理员身份启动，助手也要右键「以管理员身份运行」）。客户端会打开一个无系统标题栏的深色控制台窗口，最小化/最大化/关闭与拖动集成在顶栏；进入「账号」，点击「连接游戏」；本机游戏和多开游戏都可以连接。
+1. 解压至可写文件夹，从 Steam 启动游戏（确认已更新至 Ver 1.4.4）。
+2. 运行 TBH助手-1.4.4.1.exe（由于是单文件打包并挂载游戏进程，杀毒软件 / Windows Defender 可能会误报，放行即可；如果游戏以管理员身份启动，助手也要右键「以管理员身份运行」）。客户端会打开一个无系统标题栏的深色控制台窗口，最小化/最大化/关闭与拖动集成在顶栏；进入「账号」，点击「连接游戏」；本机游戏和多开游戏都可以连接。
 3. 核对各账号显示的用户名，按需要设置锁帧与窗口显示。
 4. 在“自动开箱”“自动腐蚀”“仓库”“地图与门票”页配置任务和保护规则，点击“一键开启”。“全部关闭”会停止助手自动化，游戏继续运行。
 
@@ -35,7 +35,7 @@
 ## 当前限制与反馈
 
 掉落预览（观星）已从客户端移除。游戏更新、网络限流及市场数据源异常可能影响功能。遇到操作异常先点全部关闭，并附版本、复现步骤与脱敏日志反馈：
-https://github.com/lyz1996/TBHHelper-1.4.3-compat/issues
+https://github.com/lyz1996/TBHHelper/issues
 
 by yumizhou · 支持页：https://ifdian.net/a/yumizhou
 

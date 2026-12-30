@@ -203,6 +203,7 @@ class FakeApp:
             "auto_box_interval_var": "1",
             "auto_deposit_unsynthable_var": True,
             "auto_deposit_interval_var": "10",
+            "auto_deposit_min_grade_var": "3",
             "main_enabled_var": False,
             "same_level_synthesis_var": True,
             "synthesis_stash_var": False,
@@ -222,15 +223,16 @@ class FakeApp:
             "auto_trade_ship_min_price_var": "1",
             "auto_trade_ship_max_price_var": "0",
             "auto_boss_var": False,
+            "auto_boss_continuous_battle_var": False,
             "auto_halloween_event_var": False,
             "material_dungeon_tier_var": "最高可进",
             "gold_dungeon_tier_var": "最高可进",
-            "ticket_check_interval_var": "1",
+            "ticket_check_interval_var": "60",
             "map_switch_interval_var": "10",
             "auto_plague_map_var": False,
             "auto_plague_difficulty_var": "折磨",
             "auto_plague_stage_var": "1",
-            "auto_plague_interval_var": "1",
+            "auto_plague_interval_var": "60",
             "equipment_var": True,
             "equipment_grade_var": "稀有及以下",
             "accessory_var": True,
@@ -462,6 +464,16 @@ class HostContractTests(unittest.TestCase):
         self.assertEqual(self.app.material_dungeon_tier_var.get(), "3 阶段")
         self.host._handle_action("config.set", {"key": "goldDungeonTier", "value": "2 阶段"})
         self.assertEqual(self.app.gold_dungeon_tier_var.get(), "2 阶段")
+        self.host._handle_action("config.set", {"key": "autoBossContinuousBattle", "value": True})
+        self.assertTrue(self.app.auto_boss_continuous_battle_var.get())
+        self.host._handle_action("config.set", {"key": "bossTicketCheckIntervalSeconds", "value": 15})
+        self.assertEqual(self.app.ticket_check_interval_var.get(), "15")
+        self.host._handle_action("config.set", {"key": "bossTicketCheckIntervalSeconds", "value": 2})
+        self.assertEqual(self.app.ticket_check_interval_var.get(), "6")
+        self.host._handle_action("config.set", {"key": "autoPlagueCheckIntervalSeconds", "value": 20})
+        self.assertEqual(self.app.auto_plague_interval_var.get(), "20")
+        self.host._handle_action("config.set", {"key": "autoPlagueCheckIntervalSeconds", "value": 1})
+        self.assertEqual(self.app.auto_plague_interval_var.get(), "6")
 
     def test_category_rules_and_item_ignore(self):
         self.host._handle_action(
@@ -665,6 +677,12 @@ class HostContractTests(unittest.TestCase):
     def test_logs_clear_and_synthesis_include_stash_switch(self):
         self.host._update_state(force=True)
         self.assertFalse(self.host._state["config"]["synthesisIncludeStash"])
+        self.assertEqual(self.host._state["config"]["autoDepositMinGrade"], 3)
+        self.host._handle_action("config.set", {"key": "autoDepositMinGrade", "value": 4})
+        self.assertEqual(self.app.auto_deposit_min_grade_var.get(), "4")
+        # Legacy config without saved synthesisMatrix must auto-persist derived matrix with relics disabled ([0, 0])
+        self.assertIsInstance(self.app.cfg.get("synthesisMatrix"), dict)
+        self.assertEqual(self.app.cfg["synthesisMatrix"]["relic"], [0, 0])
         self.assertEqual(len(self.host._state["logs"]), 2)
         self.host._handle_action("config.set", {"key": "synthesisIncludeStash", "value": True})
         self.assertTrue(self.app.synthesis_stash_var.get())

@@ -1,21 +1,21 @@
 'use strict';
 
-var SCRIPT_BUILD_TAG = '20261230-build143-compat14';
-// Frida reports the loaded PE image size for the 1.4.3 GameAssembly.dll.
-var GAME_ASSEMBLY_VERIFIED_SIZE = 120963072;
+var SCRIPT_BUILD_TAG = '20261230-build144-compat1';
+// Frida reports the loaded PE image size for the 1.4.4 GameAssembly.dll.
+var GAME_ASSEMBLY_VERIFIED_SIZE = 121319424;
 var g_gameBuildMetadataVerified = false;
 
 function requireCurrentGameBuild() {
     if (GA.size !== GAME_ASSEMBLY_VERIFIED_SIZE) {
         throw new Error('当前游戏版本未校验：GameAssembly.dll 大小=' + GA.size +
-            '，已验证的 1.4.3 游戏模块大小=' + GAME_ASSEMBLY_VERIFIED_SIZE);
+            '，已验证的 1.4.4 游戏模块大小=' + GAME_ASSEMBLY_VERIFIED_SIZE);
     }
     if (g_gameBuildMetadataVerified) return;
     var anchors = [
-        {ns:'TaskbarHero.UI', owner:'StageBox', name:'ykh', argc:1, rva:0xD0D820, result:'System.Void'},
-        {ns:'TaskbarHero', owner:'SteamInventoryAdapter', name:'oxy', argc:0, rva:0xA3D5E0,
+        {ns:'TaskbarHero.UI', owner:'StageBox', name:'ykh', argc:1, rva:0xD19BE0, result:'System.Void'},
+        {ns:'TaskbarHero', owner:'SteamInventoryAdapter', name:'oxy', argc:0, rva:0xA3D5F0,
             result:'System.Collections.Generic.IReadOnlyList<TaskbarHero.InventoryItemData>'},
-        {ns:'TaskbarHero', owner:'SteamInventoryAdapter', name:'otc', argc:4, rva:0xA32010, result:'System.Void'}
+        {ns:'TaskbarHero', owner:'SteamInventoryAdapter', name:'otc', argc:4, rva:0xA32220, result:'System.Void'}
     ];
     anchors.forEach(function (anchor) {
         var owner = findClassByEnumeratedName(anchor.ns, anchor.owner);
@@ -800,8 +800,8 @@ var AUTO_DEPOSIT_BRIDGE = {
     removeFromInventory: { rva: 0x8fe370, className: 'tx', methodName: 'iuz', argCount: 1 }
 };
 var AUTO_DEPOSIT_BRIDGE_CURRENT = {
-    moveRequest: { rva: 0x8a9ce0, className: 'tc', methodName: 'kcy', argCount: 2 },
-    validateMove: { rva: 0x8a9fc0, className: 'tc', methodName: 'kcz', argCount: 1 }
+    moveRequest: { rva: 0x8a8ce0, className: 'tc', methodName: 'kcy', argCount: 2 },
+    validateMove: { rva: 0x8a8fc0, className: 'tc', methodName: 'kcz', argCount: 1 }
 };
 var AUTO_TRADE_SHIP_BRIDGE = {
     moveDirect: { rva: 0x8867f0, className: 'ra', methodName: 'hyf', argCount: 4 },
@@ -1076,7 +1076,8 @@ var AUTO_BOSS_TARGET_PRIORITY = [
     'torment', 'tormentPlague', 'hell', 'hellPlague',
     'nightmare', 'nightmarePlague', 'normal'
 ];
-var EXTRA_DUNGEON_BLOCK_BOX_COUNT = 20;
+// Ver 1.4.4 raised Resource Sanctuary / Gold Smelter held-chest cap from 20 to 99.
+var EXTRA_DUNGEON_BLOCK_BOX_COUNT = 99;
 var g_materialDungeonTier = 0;
 var g_goldDungeonTier = 0;
 function autoBossTargetBoxType(target) {
@@ -1130,19 +1131,78 @@ function resolveMaterialStashHelper143() {
     if (g_materialStashHelper143 !== undefined) return g_materialStashHelper143;
     try {
         var xy = findNestedManagedClass('zt', 'xy');
-        if (isBadPtr(xy)) { g_materialStashHelper143 = null; return null; }
-        var mbw = resolveMethodByNameAndArgCount(xy, 'mbw', 0, 'System.Boolean', []);
-        var mcb = resolveMethodByNameAndArgCount(xy, 'mcb', 1, null, ['System.Int32']);
+        var mbw = !isBadPtr(xy) ? resolveMethodByNameAndArgCount(xy, 'mbw', 0, 'System.Boolean', []) : null;
+        var mcb = !isBadPtr(xy) ? resolveMethodByNameAndArgCount(xy, 'mcb', 1, null, ['System.Int32']) : null;
         var st = findNestedManagedClass('zt', 'Stash');
+        var ngw = !isBadPtr(st) ? resolveMethodByNameAndArgCount(st, 'ngw', 0, 'System.Int32', []) : null;
+        var ngx = !isBadPtr(st) ? resolveMethodByNameAndArgCount(st, 'ngx', 0, null, []) : null;
         var nhz = !isBadPtr(st) ? resolveMethodByNameAndArgCount(st, 'nhz', 0, 'System.Int32', []) : null;
         g_materialStashHelper143 = {
             mbw: mbw ? { mi: mbw.mi, fn: new NativeFunction(mbw.ptr, 'bool', ['pointer']) } : null,
             mcb: mcb ? { mi: mcb.mi, fn: new NativeFunction(mcb.ptr, 'pointer', ['int32', 'pointer']) } : null,
+            ngw: ngw ? { mi: ngw.mi, fn: new NativeFunction(ngw.ptr, 'int32', ['pointer']) } : null,
+            ngx: ngx ? { mi: ngx.mi, fn: new NativeFunction(ngx.ptr, 'pointer', ['pointer']) } : null,
             nhz: nhz ? { mi: nhz.mi, fn: new NativeFunction(nhz.ptr, 'int32', ['pointer']) } : null
         };
         return g_materialStashHelper143;
     } catch (e) {
         g_materialStashHelper143 = null;
+        return null;
+    }
+}
+
+function readUnlockedStashPages143() {
+    try {
+        var helper = resolveMaterialStashHelper143();
+        if (!helper) return null;
+        var allowed = {};
+        var count = 0;
+        if (helper.ngx) {
+            try {
+                var listObj = helper.ngx.fn(helper.ngx.mi);
+                if (!isObviouslyInvalidPtr(listObj)) {
+                    var lf = runtimeClassFields(il2cpp.objectGetClass(listObj)).fields;
+                    if (lf._items != null && lf._size != null) {
+                        var arr = listObj.add(lf._items).readPointer();
+                        var sz = listObj.add(lf._size).readS32();
+                        if (!isObviouslyInvalidPtr(arr) && sz > 0 && sz <= STASH_PAGE_COUNT) {
+                            for (var i = 0; i < sz; i++) {
+                                var p = arr.add(0x20 + i * 4).readS32();
+                                if (p >= 0 && p < STASH_PAGE_COUNT && !allowed[p]) {
+                                    allowed[p] = true;
+                                    count++;
+                                }
+                            }
+                        }
+                    } else {
+                        // Also handle raw Int32[] array if IReadOnlyList<int> is backed by an array
+                        var arrLen = listObj.add(0x18).readU32();
+                        if (arrLen > 0 && arrLen <= STASH_PAGE_COUNT) {
+                            for (var j = 0; j < arrLen; j++) {
+                                var ap = listObj.add(0x20 + j * 4).readS32();
+                                if (ap >= 0 && ap < STASH_PAGE_COUNT && !allowed[ap]) {
+                                    allowed[ap] = true;
+                                    count++;
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e1) {}
+        }
+        if (count === 0 && helper.ngw) {
+            try {
+                var pageCount = helper.ngw.fn(helper.ngw.mi) | 0;
+                if (pageCount > 0 && pageCount <= STASH_PAGE_COUNT) {
+                    for (var k = 0; k < pageCount; k++) {
+                        allowed[k] = true;
+                        count++;
+                    }
+                }
+            } catch (e2) {}
+        }
+        return count > 0 ? allowed : null;
+    } catch (e) {
         return null;
     }
 }
@@ -1283,6 +1343,12 @@ var g_boxPumpRestartCount = 0;
 var g_lastBoxDiagnosticAt = 0;
 var g_lastBoxDiagnosticSignature = '';
 var g_autoBossEnabled = false;
+var g_autoBossContinuousBattle = false;
+var g_autoBossContinuousBattleConfigured = false;
+var g_autoBossContinuousBattleSyncQueued = false;
+var g_stageRepeatBridge143 = undefined;
+var g_autoBossRetryLastSyncAt = 0;
+var g_autoBossRetryLastLoggedValue = null;
 var g_autoBossMinStones = 1;
 var g_challengeTargets = null;
 var g_mapSwitchMinimumIntervalMs = 10000;
@@ -1571,17 +1637,24 @@ function resolveAutoDepositBridge() {
             validateMove = null;
         }
         // Derive the first free UNLOCKED flat index from the verified inventory
-        // snapshot (respecting StashSaveData.IsUnLock for users without extra
-        // stash page DLCs), with game helper zt.Stash.nhz() cross-check.
+        // snapshot (intersecting game-authoritative zt.Stash.ngx()/ngw() DLC
+        // unlocked pages with StashSaveData.IsUnLock). Never target locked DLC pages.
         var currentEmpty = {derived:true, ptr:ptr(0), mi:ptr(0), fn:function () {
             var counts = g_lastSourceCounts || {};
+            var allowedPages = readUnlockedStashPages143();
             var index = Number(counts.firstEmptyStashIndex);
-            if (Number.isInteger(index) && index >= 0 && index < STASH_SLOT_COUNT) return index;
+            if (Number.isInteger(index) && index >= 0 && index < STASH_SLOT_COUNT &&
+                    (!allowedPages || allowedPages[Math.floor(index / STASH_PAGE_SIZE)] === true)) {
+                return index;
+            }
             try {
                 var helper = resolveMaterialStashHelper143();
                 if (helper && helper.nhz) {
                     var gameIdx = helper.nhz.fn(helper.nhz.mi) | 0;
-                    if (gameIdx >= 0 && gameIdx < STASH_SLOT_COUNT) return gameIdx;
+                    if (gameIdx >= 0 && gameIdx < STASH_SLOT_COUNT &&
+                            (!allowedPages || allowedPages[Math.floor(gameIdx / STASH_PAGE_SIZE)] === true)) {
+                        return gameIdx;
+                    }
                 }
             } catch (e) {}
             return -1;
@@ -3088,6 +3161,9 @@ function ensureUpdateHook() {
                         processAutoBossReturnQueueItem();
                     } else if (item.action === 'bossStageEnter') {
                         processAutoBossStageQueueItem(item);
+                    } else if (item.action === 'syncAutoRetry') {
+                        g_autoBossContinuousBattleSyncQueued = false;
+                        applyNativeAutoRetry143(item.enabled === true, item.reason || '队列同步');
                     } else if (item.action === 'eventDungeonEnter') {
                         processEventDungeonEntry(item);
                     } else if (item.action === 'eventDungeonReturn') {
@@ -3322,12 +3398,12 @@ function resolveStageBoxRightClickHandler() {
         candidates.push({mi:mi, ptr:fn, methodName:cstr(il2cpp.methodGetName(mi)),
             parameterType:parameterType});
     }
-    // 1.4.3: ykh(InputButton.Right) gates the native open coroutine ykj()
+    // 1.4.4: ykh(InputButton.Right) gates the native open coroutine ykj()
     // behind a UI state flag. Calling ykj() directly uses the same game flow.
     var ykjMi = findMethodInfo(STAGEBOX_AUTO_OPEN.namespace, STAGEBOX_AUTO_OPEN.className, 'ykj', 0);
     var ykjPtr = methodPtr(ykjMi);
     var ykjRva = isBadPtr(ykjPtr) ? -1 : (ykjPtr.sub(B).toInt32() >>> 0);
-    if (ykjRva === 0xD0DBE0) {
+    if (ykjRva === 0xD19FA0) {
         var direct = {mi: ykjMi, ptr: ykjPtr, methodName: 'ykj',
             parameterType: 'System.Void', nativeOpen: true};
         direct.fn = new NativeFunction(direct.ptr, 'void', ['pointer']);
@@ -3884,10 +3960,14 @@ function scanBoxSnapshot143() {
         });
     }
 
-    // Attach UID entries only to (boxType, contentType) buckets that actually
-    // have openable chests according to the game's live counter xl.luc().
+    // In 1.4.3 authoritative mode (xl.luc), bbq.ohu() often keeps stale/already-opened
+    // BoxData rows for minutes. Attaching those stale UIDs to active buckets caused
+    // removedTypeUids.length to jump to 15~16 when opening a single chest!
+    // Filter out already-claimed rows (isGet !== 0) and mark authoritative=true so
+    // confirmation counts rely strictly on xl.luc() deltas instead of stale bbq UIDs.
     var allEntries = [];
     rawEntries.forEach(function (entry) {
+        if (hasAuthoritativeCounts && entry.isGet) return;
         var bt = entry.type;
         if (bt >= 0 && bt < quantities.length) {
             if (quantities[bt] > 0) allEntries.push(Object.assign({}, entry, {contentType: 0}));
@@ -3896,6 +3976,7 @@ function scanBoxSnapshot143() {
         }
     });
     return {
+        authoritative: hasAuthoritativeCounts,
         total: total, quantities: quantities,
         plagueQuantities: plagueQuantities, eventQuantities: eventQuantities,
         types: types, entries: allEntries
@@ -5335,13 +5416,22 @@ function runAutoBoxOpen(reason) {
         // entry may leave a different EBoxType bucket than the one selected.
         // A drop in the total queue is authoritative as well.
         var totalDecrease = Math.max(0, g_boxOpenInFlightBefore - count);
-        var countChanged = currentTypeCount < g_boxOpenInFlightTypeBefore ||
-            totalDecrease > 0 || count <= 0;
-        var uidChanged = removedTypeUids.length > 0;
+        var typeDecrease = Math.max(0, g_boxOpenInFlightTypeBefore - currentTypeCount);
+        var countChanged = typeDecrease > 0 || totalDecrease > 0 || count <= 0;
+        var uidChanged = !snapshot.authoritative && removedTypeUids.length > 0;
         if (countChanged || uidChanged) {
             var confirmedType = g_boxOpenInFlightType;
-            var confirmedCount = Math.max(1, removedTypeUids.length,
-                g_boxOpenInFlightTypeBefore - currentTypeCount, totalDecrease);
+            var maxPossibleForType = Math.max(1, g_boxOpenInFlightTypeBefore || 1);
+            var confirmedCount;
+            if (snapshot.authoritative) {
+                // Authoritative 1.4.3 counter (xl.luc): never let stale bbq.ohu()
+                // UIDs inflate a 1-box open into 16 boxes!
+                confirmedCount = typeDecrease > 0
+                    ? typeDecrease
+                    : Math.min(maxPossibleForType, Math.max(1, totalDecrease));
+            } else {
+                confirmedCount = Math.max(1, removedTypeUids.length, typeDecrease, totalDecrease);
+            }
             var confirmationSource = countChanged ? '数量变化' : '唯一编号变化';
             var beforeInventory = g_boxOpenInFlightInventoryBefore;
             var eventId = String(Process.id) + '-box-' + g_boxLastRequestedAt + '-' + confirmedType;
@@ -6050,6 +6140,7 @@ function readPlacedUidsBackpackStash(player, playerFields) {
         firstEmptyStashPage: 0,
         fields: {}
     };
+    var authoritativeUnlockedPages = readUnlockedStashPages143();
     function addList(fieldName, sourceName, clsName) {
         if (playerFields[fieldName] == null) {
             counts.fields[fieldName] = { present: false };
@@ -6098,13 +6189,18 @@ function readPlacedUidsBackpackStash(player, playerFields) {
                             (runeUnlockField != null && row.add(runeUnlockField).readU8() !== 0);
                         if (slotUnlocked) counts.backpackCapacity++;
                     } else if (fieldName === 'stashSaveDatas') {
-                        var isStashSlotUnlocked = !counts.stashCapacityKnown ||
-                            (unlockField != null && row.add(unlockField).readU8() !== 0);
+                        var pageIdxForMeta = Math.floor(slotIndexForMeta / STASH_PAGE_SIZE);
+                        var pageUnlockedByDlc = !authoritativeUnlockedPages ||
+                            authoritativeUnlockedPages[pageIdxForMeta] === true;
+                        var isStashSlotUnlocked = pageUnlockedByDlc && (
+                            !counts.stashCapacityKnown ||
+                            (unlockField != null && row.add(unlockField).readU8() !== 0)
+                        );
                         if (isStashSlotUnlocked && slotIndexForMeta >= 0 && slotIndexForMeta < STASH_SLOT_COUNT &&
                                 !stashUnlocked[String(slotIndexForMeta)]) {
                             stashUnlocked[String(slotIndexForMeta)] = true;
                             counts.stashCapacity++;
-                            counts.stashUnlockedByPage[Math.floor(slotIndexForMeta / STASH_PAGE_SIZE)]++;
+                            counts.stashUnlockedByPage[pageIdxForMeta]++;
                         }
                     }
                     var uid = readU64Text(row.add(uidField));
@@ -6147,6 +6243,9 @@ function readPlacedUidsBackpackStash(player, playerFields) {
     );
     counts.backpackFree = capacityState.free;
     counts.backpackFull = capacityState.full;
+    if (authoritativeUnlockedPages) {
+        counts.stashCapacityKnown = true;
+    }
     var unlockedPageTotal = 0;
     for (var page = 0; page < STASH_PAGE_COUNT; page++) {
         var pageCap = counts.stashCapacityKnown ? counts.stashUnlockedByPage[page] : STASH_PAGE_SIZE;
@@ -7430,6 +7529,163 @@ function findStageManagerSingleton143() {
     if (!isBadPtr(singleton)) return singleton;
     var rows = findObjectsOfType(info.klass);
     return rows.length && !isBadPtr(rows[0]) ? rows[0] : ptr(0);
+}
+
+function resolveStageRepeatBridge143() {
+    if (g_stageRepeatBridge143 !== undefined) return g_stageRepeatBridge143;
+    try {
+        var yx = findNestedManagedClass('zt', 'yx');
+        var yy = findNestedManagedClass('zt', 'yy');
+        var mri = !isBadPtr(yx) ? resolveMethodByNameAndArgCount(yx, 'mri', 0, null, []) : null;
+        var msz = !isBadPtr(yy) ? resolveMethodByNameAndArgCount(yy, 'msz', 0, 'System.Boolean', []) : null;
+        var mvt = !isBadPtr(yy) ? resolveMethodByNameAndArgCount(yy, 'mvt', 1, 'System.Void', ['System.Boolean']) : null;
+        var mta = !isBadPtr(yy) ? resolveMethodByNameAndArgCount(yy, 'mta', 0, 'System.Boolean', []) : null;
+        var mvu = !isBadPtr(yy) ? resolveMethodByNameAndArgCount(yy, 'mvu', 1, 'System.Void', ['System.Boolean']) : null;
+        var smInfo = classInfo('TaskbarHero', 'StageManager');
+        var kpd = !isBadPtr(smInfo.klass) ? resolveMethodByNameAndArgCount(smInfo.klass, 'kpd', 0, 'System.Boolean', []) : null;
+        var kpe = !isBadPtr(smInfo.klass) ? resolveMethodByNameAndArgCount(smInfo.klass, 'kpe', 1, 'System.Void', ['System.Boolean']) : null;
+        var setterInfo = classInfo('TaskbarHero.UI', 'StagePortalRepeatSetter');
+        var setterKlass = setterInfo && !isBadPtr(setterInfo.klass) ? setterInfo.klass : ptr(0);
+        var setterYmd = !isBadPtr(setterKlass) ? resolveMethodByNameAndArgCount(setterKlass, 'ymd', 0, 'System.Void', []) : null;
+        var setterYlz = !isBadPtr(setterKlass) ? resolveMethodByNameAndArgCount(setterKlass, 'ylz', 1, 'System.Void', ['System.Boolean']) : null;
+        if (!mri && !kpe) {
+            g_stageRepeatBridge143 = null;
+            return null;
+        }
+        g_stageRepeatBridge143 = {
+            mri: mri ? { mi: mri.mi, fn: new NativeFunction(mri.ptr, 'pointer', ['pointer']) } : null,
+            msz: msz ? { mi: msz.mi, fn: new NativeFunction(msz.ptr, 'uint8', ['pointer', 'pointer']) } : null,
+            mvt: mvt ? { mi: mvt.mi, fn: new NativeFunction(mvt.ptr, 'void', ['pointer', 'uint8', 'pointer']) } : null,
+            mta: mta ? { mi: mta.mi, fn: new NativeFunction(mta.ptr, 'uint8', ['pointer', 'pointer']) } : null,
+            mvu: mvu ? { mi: mvu.mi, fn: new NativeFunction(mvu.ptr, 'void', ['pointer', 'uint8', 'pointer']) } : null,
+            kpd: kpd ? { mi: kpd.mi, fn: new NativeFunction(kpd.ptr, 'uint8', ['pointer', 'pointer']) } : null,
+            kpe: kpe ? { mi: kpe.mi, fn: new NativeFunction(kpe.ptr, 'void', ['pointer', 'uint8', 'pointer']) } : null,
+            setterKlass: setterKlass,
+            setterYmd: setterYmd ? { mi: setterYmd.mi, fn: new NativeFunction(setterYmd.ptr, 'void', ['pointer', 'pointer']) } : null,
+            setterYlz: setterYlz ? { mi: setterYlz.mi, fn: new NativeFunction(setterYlz.ptr, 'void', ['pointer', 'uint8', 'pointer']) } : null
+        };
+        return g_stageRepeatBridge143;
+    } catch (e) {
+        g_stageRepeatBridge143 = null;
+        return null;
+    }
+}
+
+function readNativeAutoRetryState143() {
+    var out = { available: false, actBossRetry: null, eventRetry: null, resourceRetry: null };
+    try {
+        var bridge = resolveStageRepeatBridge143();
+        if (!bridge) return out;
+        out.available = true;
+        if (bridge.mri) {
+            var settingMgr = bridge.mri.fn(bridge.mri.mi);
+            if (!isObviouslyInvalidPtr(settingMgr)) {
+                if (bridge.msz) out.actBossRetry = !!bridge.msz.fn(settingMgr, bridge.msz.mi);
+                if (bridge.mta) out.eventRetry = !!bridge.mta.fn(settingMgr, bridge.mta.mi);
+            }
+        }
+        if (bridge.kpd) {
+            var sm = findStageManagerSingleton143();
+            if (!isObviouslyInvalidPtr(sm)) {
+                out.resourceRetry = !!bridge.kpd.fn(sm, bridge.kpd.mi);
+            }
+        }
+    } catch (e) {}
+    return out;
+}
+
+function applyNativeAutoRetry143(enabled, reason) {
+    var target = enabled === true;
+    var flag = target ? 1 : 0;
+    var changedBoss = false;
+    var changedEvent = false;
+    var changedResource = false;
+    try {
+        var bridge = resolveStageRepeatBridge143();
+        if (!bridge) return false;
+        if (bridge.mri) {
+            var settingMgr = bridge.mri.fn(bridge.mri.mi);
+            if (!isObviouslyInvalidPtr(settingMgr)) {
+                if (bridge.mvt) {
+                    var curBoss = bridge.msz ? !!bridge.msz.fn(settingMgr, bridge.msz.mi) : null;
+                    if (curBoss !== target) {
+                        bridge.mvt.fn(settingMgr, flag, bridge.mvt.mi);
+                        changedBoss = true;
+                    }
+                }
+                if (bridge.mvu) {
+                    var curEvent = bridge.mta ? !!bridge.mta.fn(settingMgr, bridge.mta.mi) : null;
+                    if (curEvent !== target) {
+                        bridge.mvu.fn(settingMgr, flag, bridge.mvu.mi);
+                        changedEvent = true;
+                    }
+                }
+            }
+        }
+        if (bridge.kpe) {
+            var sm = findStageManagerSingleton143();
+            if (!isObviouslyInvalidPtr(sm)) {
+                var curResource = bridge.kpd ? !!bridge.kpd.fn(sm, bridge.kpd.mi) : null;
+                if (curResource !== target) {
+                    bridge.kpe.fn(sm, flag, bridge.kpe.mi);
+                    changedResource = true;
+                }
+            }
+        }
+        if ((changedBoss || changedEvent) && !isBadPtr(bridge.setterKlass) &&
+                (bridge.setterYmd || bridge.setterYlz)) {
+            try {
+                var setters = findObjectsOfType(bridge.setterKlass);
+                for (var i = 0; i < setters.length; i++) {
+                    var setter = setters[i];
+                    if (isObviouslyInvalidPtr(setter)) continue;
+                    if (bridge.setterYlz) bridge.setterYlz.fn(setter, 1, bridge.setterYlz.mi);
+                    else if (bridge.setterYmd) bridge.setterYmd.fn(setter, bridge.setterYmd.mi);
+                }
+            } catch (uiErr) {}
+        }
+        g_autoBossRetryLastSyncAt = Date.now();
+        if (changedBoss || changedEvent || changedResource) {
+            if (g_autoBossRetryLastLoggedValue !== target || reason === '配置同步') {
+                g_autoBossRetryLastLoggedValue = target;
+                bossLog('已同步游戏内连战（自动重试）=' + (target ? '开启' : '关闭') +
+                    '（Boss 灵魂石自动重试 + 资源圣所自动重试' + (reason ? ' · ' + reason : '') + '）。');
+            }
+            return true;
+        }
+    } catch (e) {
+        bossLog('同步游戏内连战状态失败：' + chineseError(e));
+    }
+    return false;
+}
+
+function enqueueSyncAutoRetry143(enabled, reason) {
+    if (g_autoBossContinuousBattleSyncQueued) return false;
+    if (!ensureUpdateHook()) return false;
+    g_autoBossContinuousBattleSyncQueued = true;
+    g_queue.push({
+        action: 'syncAutoRetry',
+        enabled: enabled === true,
+        reason: reason || '',
+        at: Date.now()
+    });
+    return true;
+}
+
+function ensureNativeAutoRetrySynced143(reason) {
+    if (!g_autoBossContinuousBattleConfigured) return false;
+    if (!g_autoBossEnabled && !g_autoBossContinuousBattle) return false;
+    if (g_autoBossContinuousBattleSyncQueued) return false;
+    var now = Date.now();
+    if (now - g_autoBossRetryLastSyncAt < 1200) return false;
+    var state = readNativeAutoRetryState143();
+    if (!state.available) return false;
+    var target = g_autoBossContinuousBattle === true;
+    var needBoss = state.actBossRetry !== null && state.actBossRetry !== target;
+    var needEvent = state.eventRetry !== null && state.eventRetry !== target;
+    var needResource = state.resourceRetry !== null && state.resourceRetry !== target;
+    if (!needBoss && !needEvent && !needResource) return false;
+    return enqueueSyncAutoRetry143(target, reason || '状态守护');
 }
 
 function resolveAutoBossStageBridge() {
@@ -9617,9 +9873,6 @@ function processAutoBossReturnQueueItem() {
 
 function nativeAutoBossEntryCallback(bridge) {
     if (bridge && bridge.version143) {
-        if (g_bossEntryCallback && g_bossEntryCallback.version143 && !isBadPtr(g_bossEntryCallback.pointer)) {
-            return g_bossEntryCallback.pointer;
-        }
         // Game 1.4.3 StageNode.jtd constructs Action<bool> bound to StageNode.<>c.jst(bool)
         // and caches it on StageNode.<>c.<>9__22_3 (target = <>9).
         var stageNodeClass143 = findClassByEnumeratedName('TaskbarHero', 'StageNode');
@@ -9650,33 +9903,70 @@ function nativeAutoBossEntryCallback(bridge) {
         var method143 = resolveMethodByNameAndArgCount(closureClass, 'jst', 1, 'System.Void', ['System.Boolean']);
         if (!method143) method143 = resolveMethodByNameAndArgCount(closureClass, 'jsr', 1, 'System.Void', ['System.Boolean']);
         if (!method143) throw new Error('1.4.3 StageNode.<>c.jst 回调方法未找到');
-        if (cacheFieldName) {
-            var cached143 = closureStatic.add(closureInfo.fields[cacheFieldName]).readPointer();
-            if (!isBadPtr(cached143) &&
-                    sameNativePointer(cached143.add(0x20).readPointer(), targetObj) &&
-                    sameNativePointer(cached143.add(0x28).readPointer(), method143.mi)) {
-                g_bossEntryCallback = { version143: true, pointer: cached143 };
-                return cached143;
-            }
-        }
         var delegateType143 = il2cpp.methodGetParam(bridge.enterStage.mi, 1);
         if (cstr(il2cpp.typeGetName(delegateType143)) !== 'System.Action<System.Boolean>') {
             throw new Error('1.4.3 关卡成功回调类型校验失败');
         }
         var delegateClass143 = api('il2cpp_class_from_type', 'pointer', ['pointer'])(delegateType143);
+        if (isBadPtr(delegateClass143)) throw new Error('1.4.3 Action<Boolean> 类型未就绪');
+
+        function isLiveBossDelegate143(candidate) {
+            try {
+                if (isBadPtr(candidate)) return false;
+                if (!sameNativePointer(candidate.readPointer(), delegateClass143)) return false;
+                if (!sameNativePointer(candidate.add(0x20).readPointer(), targetObj)) return false;
+                if (!sameNativePointer(candidate.add(0x28).readPointer(), method143.mi)) return false;
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        if (g_bossEntryCallback && g_bossEntryCallback.version143 &&
+                isLiveBossDelegate143(g_bossEntryCallback.pointer)) {
+            return g_bossEntryCallback.pointer;
+        }
+        if (cacheFieldName) {
+            try {
+                var cached143 = closureStatic.add(closureInfo.fields[cacheFieldName]).readPointer();
+                if (isLiveBossDelegate143(cached143)) {
+                    g_bossEntryCallback = { version143: true, pointer: cached143 };
+                    return cached143;
+                }
+            } catch (readCacheErr) {}
+        }
         var callback143 = api('il2cpp_object_new', 'pointer', ['pointer'])(delegateClass143);
         if (isBadPtr(callback143)) throw new Error('1.4.3 Action<Boolean> 回调创建失败');
         var ctor143 = resolveMethodByNameAndArgCount(delegateClass143, '.ctor', 2, 'System.Void', ['System.Object', 'System.IntPtr']);
         if (!ctor143) throw new Error('1.4.3 Action<Boolean> 构造器未找到');
         new NativeFunction(ctor143.ptr, 'void', ['pointer', 'pointer', 'pointer', 'pointer'])(
             callback143, targetObj, method143.mi, ctor143.mi);
-        if (cacheFieldName && closureInfo.fieldInfos[cacheFieldName]) {
-            var storage143 = Memory.alloc(PTR);
-            storage143.writePointer(callback143);
-            api('il2cpp_field_static_set_value', 'void', ['pointer', 'pointer'])(
-                closureInfo.fieldInfos[cacheFieldName], storage143);
+        if (!isLiveBossDelegate143(callback143)) {
+            throw new Error('1.4.3 Action<Boolean> 回调构造校验失败');
         }
-        g_bossEntryCallback = { version143: true, pointer: callback143 };
+        var gcHandle143 = 0;
+        try {
+            var gcNew = api('il2cpp_gchandle_new', 'uint32', ['pointer', 'int']);
+            gcHandle143 = gcNew(callback143, 0) >>> 0;
+        } catch (gcErr) {}
+        if (cacheFieldName && closureInfo.fieldInfos[cacheFieldName]) {
+            // IL2CPP reference-type static setter takes the object pointer directly (NOT &callback).
+            // Passing a temporary Memory.alloc buffer corrupts StageNode.<>c.<>9__22_3 into a
+            // dangling pointer (0x0 / 0x4c0000004b) after GC/detach.
+            try {
+                api('il2cpp_field_static_set_value', 'void', ['pointer', 'pointer'])(
+                    closureInfo.fieldInfos[cacheFieldName], callback143);
+                var verifyStorage = Memory.alloc(PTR);
+                verifyStorage.writePointer(ptr(0));
+                il2cpp.fieldStaticGetValue(closureInfo.fieldInfos[cacheFieldName], verifyStorage);
+                if (!isLiveBossDelegate143(verifyStorage.readPointer())) {
+                    // Self-heal: clear static field if runtime did not accept direct pointer
+                    api('il2cpp_field_static_set_value', 'void', ['pointer', 'pointer'])(
+                        closureInfo.fieldInfos[cacheFieldName], ptr(0));
+                }
+            } catch (cacheWriteErr) {}
+        }
+        g_bossEntryCallback = { version143: true, pointer: callback143, gcHandle: gcHandle143 };
         return callback143;
     }
     if (bridge && bridge.enterStage &&
@@ -9776,9 +10066,8 @@ function nativeAutoBossEntryCallback(bridge) {
         throw new Error('Boss 回调构造器签名校验失败');
     }
     new NativeFunction(methodPtr(delegateCtor), 'void', ['pointer', 'pointer', 'pointer', 'pointer'])(callback, target, method, delegateCtor);
-    var storage = Memory.alloc(PTR);
-    storage.writePointer(callback);
-    api('il2cpp_field_static_set_value', 'void', ['pointer', 'pointer'])(info.fieldInfos['<>9__18_2'], storage);
+    try { api('il2cpp_gchandle_new', 'uint32', ['pointer', 'int'])(callback, 0); } catch (gcLegacyErr) {}
+    api('il2cpp_field_static_set_value', 'void', ['pointer', 'pointer'])(info.fieldInfos['<>9__18_2'], callback);
     g_bossEntryCallback = {pointer: callback};
     return callback;
 }
@@ -10221,6 +10510,7 @@ function processAutoBossStageQueueItem(item) {
             bossLog(g_bossLastResult + '。');
             return;
         }
+        applyNativeAutoRetry143(g_autoBossContinuousBattle, '进入资源圣所');
     } else if (targetGroup === 'shiningRift' || targetGroup === 'radiantRift') {
         var riftMethod = targetGroup === 'radiantRift' ? bridge.enterRadiantRift : bridge.enterShiningRift;
         if (!bridge.version143 || !riftMethod) {
@@ -10270,6 +10560,7 @@ function processAutoBossStageQueueItem(item) {
         var callback = bridge.current ? nativeAutoBossEntryCallback(bridge) : ptr(0);
         if (bridge.current && !bridge.version143) rememberAutoBossReturnStage(target);
         if (bridge.current) g_bossProgrammaticEntryUntil = Date.now() + 30000;
+        applyNativeAutoRetry143(g_autoBossContinuousBattle, '进入Boss前');
         recordMapSwitchDispatch();
         bridge.enterStage.fn(cachePtr, callback, bridge.enterStage.mi);
         if (bridge.current && !bridge.version143 && !autoBossStageMatches(currentAutoBossStage(), target)) {
@@ -10498,7 +10789,15 @@ function autoDepositCandidate(row) {
     // which uses currentFullBackpackDepositCandidate instead). This guarantees
     // strict priority: corrosion > synthesis > routine stash deposit.
     if (g_autoCorrosionEnabled && !explicitlyConfigured && corrosionCandidate(row)) return false;
-    if (g_synthesisEnabled && !explicitlyConfigured && synthesisMatrixMatchesRow(row)) return false;
+    if (g_synthesisEnabled && !explicitlyConfigured && synthesisRowMatchesRule(row)) return false;
+    // Gear/accessory below configured minimum deposit grade stay in backpack for
+    // corrosion/synthesis instead of filling up stash pages (default: >= Legendary=3).
+    var depositCategory = corrosionCategoryForRow(row);
+    if (!explicitlyConfigured && g_autoDepositMinGrade > 0 &&
+            (depositCategory === 'equipment' || depositCategory === 'accessory') &&
+            row.gradeValue != null && Number(row.gradeValue) < g_autoDepositMinGrade) {
+        return false;
+    }
     return backpackSourceForDeposit(row) != null;
 }
 
@@ -10777,7 +11076,9 @@ function processAutoDepositQueueItem(item) {
                 } else {
                     // Scan remaining unlocked empty slots in case the first slot is blocked/restricted
                     var counts = g_lastSourceCounts || {};
+                    var altAllowedPages = readUnlockedStashPages143();
                     for (var altIdx = target.flatIndex + 1; altIdx < STASH_SLOT_COUNT; altIdx++) {
+                        if (altAllowedPages && altAllowedPages[Math.floor(altIdx / STASH_PAGE_SIZE)] !== true) continue;
                         if (counts.stashCapacityKnown && !(g_lastStashUnlockedSet && g_lastStashUnlockedSet[String(altIdx)])) continue;
                         if (g_lastStashOccupiedSet && g_lastStashOccupiedSet[String(altIdx)]) continue;
                         var altReq = createNativeMoveRequest(source, 2, altIdx, 1);
@@ -14145,6 +14446,7 @@ var g_synthesisEnabled = false;
 var g_synthesisPauseReason = '';
 var g_autoDepositUnsynthable = false;
 var g_autoDepositAllItems = false;
+var g_autoDepositMinGrade = 3;
 var g_depositCooldownMs = 300000;
 var g_depositBatchActive = false;
 var g_currentFullBagClearing = false;
@@ -14639,6 +14941,7 @@ function runAutomationCyclePass() {
     resumeBossCycleAfterReturn();
     if (typeof runAutoEventDungeonPass === 'function') runAutoEventDungeonPass();
     if (typeof runAutoPlagueMapPass === 'function') runAutoPlagueMapPass();
+    ensureNativeAutoRetrySynced143('自动守护');
     var inventoryWorkEnabled = g_synthesisEnabled || g_autoCorrosionEnabled ||
         g_autoDepositUnsynthable || g_autoTradeShipEnabled || g_autoBossEnabled ||
         g_tradeShipManualRunActive;
@@ -14701,8 +15004,15 @@ function scheduleNext(delayOverrideMs) {
     var scheduledDelay = Math.max(200, delayOverrideMs == null ? (g_intervalMs | 0) : (delayOverrideMs | 0));
     // Check only stone quantities while asleep; do not rerun synthesis/corrosion
     // unless a Boss batch actually qualifies. This scan is ~5 ms when warm.
-    if (g_autoBossEnabled) scheduledDelay = Math.min(scheduledDelay, 10000);
-    if (g_autoPlagueMapEnabled) scheduledDelay = Math.min(scheduledDelay, 10000);
+    if (g_autoBossEnabled) {
+        scheduledDelay = Math.min(scheduledDelay, Math.max(2000, Math.min(10000, g_ticketCheckIntervalMs)));
+    }
+    if (g_autoPlagueMapEnabled) {
+        scheduledDelay = Math.min(scheduledDelay, Math.max(2000, Math.min(10000, g_autoPlagueCheckIntervalMs)));
+    }
+    if (g_autoBossContinuousBattle && g_autoBossContinuousBattleConfigured) {
+        scheduledDelay = Math.min(scheduledDelay, 4000);
+    }
     if ((typeof g_autoHalloweenEventEnabled !== 'undefined' && g_autoHalloweenEventEnabled) ||
             (typeof g_eventDungeonContext !== 'undefined' && g_eventDungeonContext)) {
         scheduledDelay = Math.min(scheduledDelay, 1000);
@@ -15228,6 +15538,13 @@ function startLoop(configJson) {
     g_synthesisPauseReason = '';
     g_autoDepositUnsynthable = cfg.autoDepositUnsynthable === true;
     g_autoDepositAllItems = cfg.autoDepositAllItems === true;
+    var rawDepositMinGrade = cfg.autoDepositMinGrade;
+    if (rawDepositMinGrade === undefined || rawDepositMinGrade === null || rawDepositMinGrade === '') {
+        g_autoDepositMinGrade = 3;
+    } else {
+        var parsedDepositMinGrade = parseInt(rawDepositMinGrade, 10);
+        g_autoDepositMinGrade = isFinite(parsedDepositMinGrade) ? Math.max(0, Math.min(9, parsedDepositMinGrade)) : 3;
+    }
     g_depositBatchActive = false;
     g_depositCooldownMs = Math.max(60000, Math.min(86400000,
         parseInt(cfg.autoDepositCooldownMs, 10) || 300000));
@@ -15248,19 +15565,43 @@ function startLoop(configJson) {
     Object.keys(g_tradeShipDeferredItems).forEach(function (uid) {delete g_tradeShipLockedUids[uid];});
     if (!wasAutoTradeShipEnabled && g_autoTradeShipEnabled) g_autoTradeShipNextCheckAt = 0;
     if (!g_autoTradeShipEnabled) g_autoTradeShipNextCheckAt = 0;
+    var wasAutoBossContinuousBattle = g_autoBossContinuousBattle;
     g_autoBossEnabled = cfg.autoBoss === true;
+    g_autoBossContinuousBattle = cfg.autoBossContinuousBattle === true;
+    if (cfg.autoBossContinuousBattle !== undefined) {
+        g_autoBossContinuousBattleConfigured = true;
+    }
     g_autoBossMinStones = Math.max(1, parseInt(cfg.autoBossMinStones, 10) || 1);
     g_materialDungeonTier = Math.max(0, Math.min(3, parseInt(cfg.materialDungeonTier, 10) || 0));
     g_goldDungeonTier = Math.max(0, Math.min(3, parseInt(cfg.goldDungeonTier, 10) || 0));
-    g_ticketCheckIntervalMs = Math.max(60000, Math.min(86400000,
-        parseInt(cfg.bossTicketCheckIntervalMs, 10) || 60000));
+    var rawTicketIntervalMs = 60000;
+    if (cfg.bossTicketCheckIntervalSeconds != null && isFinite(Number(cfg.bossTicketCheckIntervalSeconds))) {
+        rawTicketIntervalMs = Math.round(Number(cfg.bossTicketCheckIntervalSeconds) * 1000);
+    } else if (cfg.bossTicketCheckIntervalMs != null && isFinite(Number(cfg.bossTicketCheckIntervalMs))) {
+        rawTicketIntervalMs = parseInt(cfg.bossTicketCheckIntervalMs, 10) || 60000;
+    } else if (cfg.bossTicketCheckIntervalMinutes != null && isFinite(Number(cfg.bossTicketCheckIntervalMinutes))) {
+        rawTicketIntervalMs = Math.round(Number(cfg.bossTicketCheckIntervalMinutes) * 60000);
+    }
+    g_ticketCheckIntervalMs = Math.max(6000, Math.min(86400000, rawTicketIntervalMs));
     g_mapSwitchMinimumIntervalMs = Math.max(2000, Math.min(3600000,
         (parseInt(cfg.mapSwitchMinimumIntervalSeconds, 10) || 10) * 1000));
     g_autoPlagueMapEnabled = cfg.autoPlagueMapEnabled === true;
     g_autoPlagueDifficulty = Math.max(1, Math.min(3, parseInt(cfg.autoPlagueDifficulty, 10) || 3));
     g_autoPlagueStageNo = Math.max(1, Math.min(20, parseInt(cfg.autoPlagueStageNo, 10) || 1));
-    g_autoPlagueCheckIntervalMs = Math.max(60000, Math.min(86400000,
-        parseInt(cfg.autoPlagueCheckIntervalMs, 10) || 60000));
+    var rawPlagueIntervalMs = 60000;
+    if (cfg.autoPlagueCheckIntervalSeconds != null && isFinite(Number(cfg.autoPlagueCheckIntervalSeconds))) {
+        rawPlagueIntervalMs = Math.round(Number(cfg.autoPlagueCheckIntervalSeconds) * 1000);
+    } else if (cfg.autoPlagueCheckIntervalMs != null && isFinite(Number(cfg.autoPlagueCheckIntervalMs))) {
+        rawPlagueIntervalMs = parseInt(cfg.autoPlagueCheckIntervalMs, 10) || 60000;
+    } else if (cfg.autoPlagueCheckIntervalMinutes != null && isFinite(Number(cfg.autoPlagueCheckIntervalMinutes))) {
+        rawPlagueIntervalMs = Math.round(Number(cfg.autoPlagueCheckIntervalMinutes) * 60000);
+    }
+    g_autoPlagueCheckIntervalMs = Math.max(6000, Math.min(86400000, rawPlagueIntervalMs));
+    if (g_autoBossContinuousBattleConfigured &&
+            (wasAutoBossContinuousBattle !== g_autoBossContinuousBattle ||
+             g_autoBossEnabled || g_autoBossContinuousBattle)) {
+        enqueueSyncAutoRetry143(g_autoBossContinuousBattle, '配置同步');
+    }
     g_autoPlagueNextCheckAt = 0;
     g_autoPlagueSwitchQueued = false;
     g_autoPlaguePortalCloseQueued = false;
@@ -15392,6 +15733,7 @@ function startLoop(configJson) {
                 mainEnabled: g_synthesisEnabled,
                 autoOpenBoxes: g_autoOpenBoxes,
                 autoDepositUnsynthable: g_autoDepositUnsynthable,
+            autoDepositMinGrade: g_autoDepositMinGrade,
                 autoTradeShip: g_autoTradeShipEnabled,
                 autoCorrosion: g_autoCorrosionEnabled,
                 autoHalloweenEvent: g_autoHalloweenEventEnabled
@@ -16234,18 +16576,37 @@ function synthesisMatrixRowFor(row, category) {
     return corrosionMatrixRowFor(row, category);
 }
 
+function synthesisCategoryForRow(row) {
+    if (!row) return '';
+    var st = Number(row.synthesisType);
+    if (st === 0) return 'equipment';
+    if (st === 1) return 'accessory';
+    if (st === 2) return 'material';
+    if (st === 4 || st === 5) return 'relic';
+    return '';
+}
+
 function synthesisMatrixMatchesRow(row) {
     if (!row || !g_synthesisMatrix || g_synthesisMatrix.enabled !== true) return false;
     if (row.locked || row.equipped || row.serverPending || row.deletedInServer || row.temporaryBlocked) return false;
     if (g_synthesisMatrix.excludeUniqueGear && row.isUnique === true) return false;
     if (g_synthesisIgnoreItemIdSet[String(row.itemKey)] === true) return false;
-    var cat = corrosionCategoryForRow(row);
-    if (!cat) return false;
+    var cat = synthesisCategoryForRow(row);
+    var corrCat = corrosionCategoryForRow(row);
+    if (!cat || (corrCat && corrCat !== cat)) return false;
     var grade = Number(row.gradeValue);
     if (!isFinite(grade) || grade < 0 || grade > 8) return false;
     var rows = g_synthesisMatrix[cat];
     if (!Array.isArray(rows) || !rows.length) return false;
-    var rowIdx = synthesisMatrixRowFor(row, cat);
+    var rowIdx = -1;
+    if (cat === 'relic') {
+        var st = Number(row.synthesisType);
+        if (st === 5) rowIdx = 0;      // RELIC -> row 0 (圣物)
+        else if (st === 4) rowIdx = 1; // RELIQUARY -> row 1 (圣物箱)
+        else return false;
+    } else {
+        rowIdx = synthesisMatrixRowFor(row, cat);
+    }
     if (rowIdx < 0 || rowIdx >= rows.length) return false;
     if (((rows[rowIdx] | 0) & (1 << grade)) !== 0) return true;
     // Gear/accessory Lv50~65 overlaps row 5 (40~65) and row 6 (50~65).
@@ -16494,10 +16855,10 @@ function resolveSynthesisBridge143() {
                 rva: rva, argCount: argc
             });
         }
-        var owt = resolveM('TaskbarHero', 'SteamInventoryAdapter', 'owt', 0xA395C0, 5);
-        var oxe = resolveM('TaskbarHero', 'SteamInventoryAdapter', 'oxe', 0xA3AB10, 5);
-        var exchInit = resolveM('TaskbarHero', 'InventoryExchangeResult', 'Initialize', 0xA268B0, 1);
-        var exchSuccess = resolveM('TaskbarHero', 'InventoryExchangeResult', 'get_IsSuccess', 0x9F4780, 0);
+        var owt = resolveM('TaskbarHero', 'SteamInventoryAdapter', 'owt', 0xA39540, 5);
+        var oxe = resolveM('TaskbarHero', 'SteamInventoryAdapter', 'oxe', 0xA3AA90, 5);
+        var exchInit = resolveM('TaskbarHero', 'InventoryExchangeResult', 'Initialize', 0xA26310, 1);
+        var exchSuccess = resolveM('TaskbarHero', 'InventoryExchangeResult', 'get_IsSuccess', 0x9F4210, 0);
         var exchInfo = classInfo('TaskbarHero', 'InventoryExchangeResult');
         var itemDataInfo = classInfo('TaskbarHero', 'InventoryItemData');
         var ingredientInfo = classInfo('TaskbarHero', 'ExchangeIngredient');
@@ -16634,6 +16995,22 @@ function maintainSynthesis143Pending() {
     }
 }
 
+function synthesisRowMatchesRule(row) {
+    if (!row || row.locked || row.equipped || row.serverPending ||
+            row.deletedInServer || row.temporaryBlocked) return false;
+    if (g_synthesisIgnoreItemIdSet[String(row.itemKey)] === true) return false;
+    var grade = Number(row.gradeValue);
+    if (!isFinite(grade) || Math.floor(grade) !== grade || grade < 0 || grade > 8) return false;
+    if (g_synthesisMatrix && g_synthesisMatrix.enabled === true) {
+        return synthesisMatrixMatchesRow(row);
+    }
+    var cat = synthesisCategoryForRow(row);
+    if (cat !== 'equipment' && cat !== 'accessory' && cat !== 'material') return false;
+    if (!g_categories || g_categories[cat] !== true) return false;
+    if (!g_maxGrades || g_maxGrades[cat] == null || grade > Number(g_maxGrades[cat])) return false;
+    return true;
+}
+
 function synthesis143CandidateEligible(row) {
     if (!row || !row.runtimeInfo || !row.placed || row.locked || row.equipped ||
             row.serverPending || row.deletedInServer || row.temporaryBlocked) return false;
@@ -16645,17 +17022,9 @@ function synthesis143CandidateEligible(row) {
     var rejUntil = g_synthesis143RejectedUids[uid] || 0;
     if (rejUntil > Date.now()) return false;
     if (g_autoCorrosionEnabled && corrosionCandidate(row)) return false;
-    var grade = Number(row.gradeValue);
-    if (!isFinite(grade) || Math.floor(grade) !== grade || grade < 0 || grade > 8) return false;
     var synType = Number(row.synthesisType);
     if ([0, 1, 2, 4, 5].indexOf(synType) < 0) return false;
-    if (g_synthesisMatrix && g_synthesisMatrix.enabled === true) {
-        if (!synthesisMatrixMatchesRow(row)) return false;
-    } else {
-        var cat = corrosionCategoryForRow(row);
-        if (!cat || (g_categories && g_categories[cat] === false)) return false;
-        if (g_maxGrades && g_maxGrades[cat] != null && grade > Number(g_maxGrades[cat])) return false;
-    }
+    if (!synthesisRowMatchesRule(row)) return false;
     return (row.sources || []).some(function (s) {
         return s.source === '背包' || (g_synthesisIncludeStash && (s.source === '仓库' || s.source === '材料仓库'));
     });
@@ -16710,6 +17079,11 @@ function pickSynthesisBatch143(rows) {
         var cat = bucket.cat;
         var matchingRecipes = recipes.filter(function (r) {
             if (r.synType !== st || r.grade !== gr) return false;
+            if (st === 4 || st === 5) {
+                if (!useMatrix || !g_synthesisMatrix || !Array.isArray(g_synthesisMatrix.relic)) return false;
+                var relicRow = st === 5 ? 0 : 1;
+                if ((((g_synthesisMatrix.relic[relicRow] | 0) & (1 << gr))) === 0) return false;
+            }
             if (useMatrix && (st === 0 || st === 1)) {
                 var rIdx = (r.tier | 0) - 1;
                 var catRows = g_synthesisMatrix[cat];
@@ -17135,19 +17509,19 @@ function resolveCorrosionBridge() {
     }
     var bridge = {
         version143: true,
-        initialize: method('TaskbarHero', 'CorrosionFunctionResult', 'Initialize', 0x9F40F0,
+        initialize: method('TaskbarHero', 'CorrosionFunctionResult', 'Initialize', 0x9F3B80,
             'void', ['pointer', 'pointer'], 1),
-        success: method('TaskbarHero', 'CorrosionFunctionResult', 'get_IsSuccess', 0x9F4780,
+        success: method('TaskbarHero', 'CorrosionFunctionResult', 'get_IsSuccess', 0x9F4210,
             'bool', ['pointer'], 0),
-        error: method('TaskbarHero', 'CorrosionFunctionResult', 'get_Error', 0x9BA850,
+        error: method('TaskbarHero', 'CorrosionFunctionResult', 'get_Error', 0x9BA210,
             'pointer', ['pointer'], 0),
-        pollution: method('TaskbarHero', 'CorrosionFunctionResult', 'get_PollutionValue', 0x7BA4E0,
+        pollution: method('TaskbarHero', 'CorrosionFunctionResult', 'get_PollutionValue', 0x7B94E0,
             'int64', ['pointer'], 0),
-        otc: method('TaskbarHero', 'SteamInventoryAdapter', 'otc', 0xA32010,
+        otc: method('TaskbarHero', 'SteamInventoryAdapter', 'otc', 0xA32220,
             'void', ['pointer', 'int32', 'pointer', 'pointer'], 4),
-        requestInit: method('TaskbarHero', 'CorrosionFunctionRequest', 'Initialize', 0x9F3E00,
+        requestInit: method('TaskbarHero', 'CorrosionFunctionRequest', 'Initialize', 0x9F3890,
             'void', ['pointer', 'pointer', 'pointer', 'int32'], 3),
-        inventoryInit: method('TaskbarHero', 'InventoryInitResult', 'Initialize', 0xA29A90,
+        inventoryInit: method('TaskbarHero', 'InventoryInitResult', 'Initialize', 0xA295D0,
             'void', ['pointer', 'pointer'], 1),
         fields: classInfo('TaskbarHero', 'CorrosionFunctionResult').fields,
         countFields: classInfo('TaskbarHero', 'InventoryItemData').fields,
@@ -17279,13 +17653,13 @@ function corrosionPollutionDiagnostics() {
         candidateCount: candidateCount,
         rejectReasons: rejectReasons,
         categoryDistribution: categoryDistribution,
-        gameVersion: '1.4.3',
+        gameVersion: '1.4.4',
         scriptBuild: SCRIPT_BUILD_TAG,
         bridgeReady: !!bridge,
         bridgeError: bridgeError,
-        otcRva: '0xA32010',
-        resultInitializeRva: '0x9F40F0',
-        inventoryInitRva: '0xA29A90',
+        otcRva: '0xA32220',
+        resultInitializeRva: '0x9F3B80',
+        inventoryInitRva: '0xA295D0',
         pollution: liveDiagPollution >= 0 ? liveDiagPollution : g_corrosionPollution143,
         pollutionObservedAt: g_corrosionPollution143At,
         classes: [
@@ -18301,6 +18675,7 @@ rpc.exports = {
             synthesisLastResult: g_lastResult,
             synthesisExecuteMode: g_executeMode,
             autoDepositUnsynthable: g_autoDepositUnsynthable,
+            autoDepositMinGrade: g_autoDepositMinGrade,
             autoTradeShip: g_autoTradeShipEnabled,
             tradeShipManualRunActive: g_tradeShipManualRunActive,
             tradeShipIntervalMs: g_autoTradeShipIntervalMs,
@@ -18352,6 +18727,7 @@ rpc.exports = {
             tradeShipLockedUids: Object.keys(g_tradeShipLockedUids).slice(0, 500),
             tradeShipWaitingCount: Object.keys(g_tradeShipQueuedUids).length,
             autoBoss: g_autoBossEnabled,
+            autoBossContinuousBattle: g_autoBossContinuousBattle,
             autoBossMinStones: g_autoBossMinStones,
             ticketCheckIntervalMs: g_ticketCheckIntervalMs,
             mapSwitchMinimumIntervalMs: g_mapSwitchMinimumIntervalMs,

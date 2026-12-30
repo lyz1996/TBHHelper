@@ -1,11 +1,11 @@
-# TBH 助手 · 1.4.3 HeroUI 版
+# TBH 助手 · 1.4.4 HeroUI 版
 
 > **项目说明**
-> 本项目由 [yumizhou](https://gitee.com/Lyz515524127)（GitHub：[lyz1996](https://github.com/lyz1996)）基于原项目 [buguniaoOVO/TBHHelper](https://github.com/buguniaoOVO/TBHHelper) 二次开发并独立维护，面向 **TaskBarHero 游戏 Ver 1.4.3** 持续适配与体验升级。原项目 [LICENSE](LICENSE)（MIT）与 [NOTICE.md](NOTICE.md) 完整保留；本项目非官方发布，与原维护者及游戏开发方无关联。
+> 本项目由 [yumizhou](https://gitee.com/Lyz515524127)（GitHub：[lyz1996](https://github.com/lyz1996)）基于原项目 [buguniaoOVO/TBHHelper](https://github.com/buguniaoOVO/TBHHelper) 二次开发并独立维护，面向 **TaskBarHero 游戏 Ver 1.4.4** 持续适配与体验升级。原项目 [LICENSE](LICENSE)（MIT）与 [NOTICE.md](NOTICE.md) 完整保留；本项目非官方发布，与原维护者及游戏开发方无关联。
 
-**当前版本：v1.4.3.14**（脚本构建标签 `20261230-build143-compat12`，发布产物：`TBH助手-1.4.3.14.exe`）
+**当前版本：v1.4.4.1**（脚本构建标签 `20261230-build144-compat1`，发布产物：`TBH助手-1.4.4.1.exe`）
 
-[GitHub 仓库与发行版](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases) · [Gitee 镜像](https://gitee.com/Lyz515524127/tbhhelper/releases) · [使用说明](docs/QUICKSTART.md) · [版本台账](docs/VERSIONS.md) · [构建说明](docs/BUILD.md) · [支持作者](https://ifdian.net/a/yumizhou) · [原项目指路](https://github.com/buguniaoOVO/TBHHelper)
+[GitHub 仓库与发行版](https://github.com/lyz1996/TBHHelper/releases) · [Gitee 镜像](https://gitee.com/Lyz515524127/tbhhelper/releases) · [使用说明](docs/QUICKSTART.md) · [版本台账](docs/VERSIONS.md) · [构建说明](docs/BUILD.md) · [支持作者](https://ifdian.net/a/yumizhou) · [原项目指路](https://github.com/buguniaoOVO/TBHHelper)
 
 ---
 
@@ -17,17 +17,18 @@
 
 ## 新版本对比之前优化了什么
 
-相比上游 v1.3.85 与早期 Tkinter 界面版本，当前 **v1.4.3.14** 完成了从视觉交互、游戏 1.4.3 底层链路到新版副本/门票玩法、自动开箱/腐蚀/存仓协同与 DLC 仓库适配的全面升级：
+相比上游 v1.3.85 与早期 Tkinter 界面版本，当前 **v1.4.4.1** 完成了从视觉交互、游戏 Ver 1.4.4 全量底层重映射到新版副本/门票连战、无 UI 后台批量合成、自动开箱/腐蚀/合成/存仓协同与 DLC 仓库适配的全面升级：
 
-| 维度 | 早期版本 | 当前 v1.4.3.14 |
+| 维度 | 早期版本 | 当前 v1.4.4.1 |
 | --- | --- | --- |
-| **客户端界面与窗口** | 原生 Tkinter 界面，带系统标题栏，信息密度偏挤 | **React 19 + HeroUI v3 深色玻璃控制台**，内置无边框 WebView2 外壳（**无顶部黑边、窗口四角圆角**、顶栏集成拖动与最小化/最大化/关闭、关闭窗口自动驻留托盘），统一更换 TBH 像素助手图标 |
+| **客户端界面与窗口** | 原生 Tkinter 界面，带系统标题栏，信息密度偏挤 | **React 19 + HeroUI v3 深色玻璃控制台**，内置无边框 WebView2 外壳（**无顶部黑边、窗口四角圆角**、顶栏集成拖动与最小化/最大化/关闭、关闭窗口自动驻留托盘），移除了高耗 GPU 动画与隐藏态轮询，大幅降低 CPU/GPU 占用 |
 | **玩家化文案** | 界面充斥宿主机、沙盒、实例、进程、PID 等技术术语 | 主界面统一改写为**本机游戏、多开游戏、账号、游戏窗口、已连接**等直白玩家用语，底部提示居中展示 |
-| **游戏 Ver 1.4.3 适配** | 旧版本守卫与内存偏移在 1.4.3 失效，无法连接与腐蚀 | 全面重映射 1.4.3 链路：服务器实时库存（`SteamInventoryAdapter.oxy`）、服务器腐蚀（`otc`）、原生批量开箱（`StageBox.ykj`）、`zt.zn` 嵌套类关卡读取，内置 **7,567 条 1.4.3 中文物品库** |
-| **新版副本与门票玩法** | 仅支持旧版普通/污染 Boss 门票，且未合并不可交易灵魂石 | 保留普通/污染 Boss 自动挑战，新增 **丰饶（材料副本）**、**镀金（金币副本）**、**闪耀裂隙**、**璀璨裂隙** 自动化；**可交易与不可交易灵魂石自动合并计数**；丰饶/镀金支持配置进入阶段（默认自动进入当前可进最高阶段） |
-| **新版宝箱自动开箱** | 仅识别 0–2 类旧宝箱，新副本与裂隙宝箱不计数也不开启 | 完整接入 `EBoxType` 0–6（新增**丰饶宝箱、镀金宝箱、闪耀裂隙宝箱、璀璨裂隙宝箱**）并优先清空副本宝箱防满箱；开箱产物（含裂隙不可交易装备）自动写入掉落统计 |
-| **自动腐蚀体验** | 易出现腐蚀后背包红叉无效物品；保护项缺少圣物；污染度偶发读取失败；无候选时静默跳过 | 结算后同步清理本地失效物品记录并周期兜底，消除红叉物品；**直读 1.4.3 实时污染度**（连接即显示，不再读取失败）；修复 **「保护圣物」** 生效逻辑与堆叠材料按范围扣除；未启用类别或仅背包无候选时，界面醒目提示并在运行日志输出明确原因，修改规则后立即生效 |
-| **数据统计与图表** | 纯文字表格，统计只能累计无法清零 | 新增 **14 天开箱/掉落趋势图**、**掉落品质环形分布图**与一键 **「重置数据」**，修复掉落地图名与新物品品级识别 |
+| **游戏 Ver 1.4.4 适配** | 旧版本守卫与内存偏移在 1.4.4 失效，无法连接与自动化 | 全量重映射 **Ver 1.4.4** 接口与 RVA：服务器实时库存（`SteamInventoryAdapter.oxy`）、无 UI 合成（`owt/oxe`）、服务器腐蚀（`otc`）、原生批量开箱（`StageBox.ykj`）、存仓（`tc.kcy/kcz`）、连战（`zt.yy.mvt` / `StageManager.kpe`），副本宝箱上限同步上调至 **99**，内置 **7,567 条中文物品库** |
+| **无 UI 后台合成与矩阵选品** | 必须打开游戏魔方窗口，且只能按单一最高品级粗粒度筛选 | **1:1 对齐游戏「自动填充设置」二维矩阵**（装备/饰品/材料/圣物 × 等级段 × 10 档品级 + 排除独特装备 + 双向导入/同步），默认关闭「仓库物品参与合成」；4 层防线彻底锁死未勾选品类防误合 |
+| **新版副本、连战与秒级检测** | 仅支持旧版 Boss 门票，检测最低 1 分钟且无连战同步 | 支持普通/污染 Boss、丰饶、镀金、闪耀裂隙、璀璨裂隙；合并统计背包/仓库/材料仓灵魂石；「检查门票间隔」与「地图检测间隔」改为 **秒（最低 6 秒）**；新增 **「开启连战（自动重试）」** 开关同步控制游戏内 Boss 与资源圣所连战 |
+| **新版宝箱自动开箱** | 仅识别 0–2 类旧宝箱，或出现开 1 箱统计虚高 | 完整接入 `EBoxType` 0–6 并改用游戏权威计数器 `zt.xl.luc`，彻底修复宝箱计数虚高问题，适配 1.4.4 的 **99 箱上限** |
+| **腐蚀 / 存仓闭环与 DLC 自适应** | 易出现红叉物品；无 DLC 玩家误存仓库 5；存仓抢走待合成低品级装备 | 结算后同步清理失效记录消除红叉；接入 `zt.Stash.ngx()` 严格锁定真实已解锁仓库页；新增 **「装备/饰品最低存仓品级」（默认传奇及以上）**，并自动避让待腐蚀与待合成背包物品 |
+| **数据统计与图表** | 纯文字表格，统计只能累计无法清零 | 新增 **14 天开箱/掉落趋势图**、**掉落品质环形分布图**与一键 **「重置数据」**，日志页新增 **「清理记录」** 按钮 |
 
 ---
 
@@ -48,7 +49,7 @@
 
 ### 2. 自动开箱与物品合成
 
-- **全种类宝箱批量开启**：按周期扫描宝箱队列，已支持普通、首领、章节首领宝箱，以及 **丰饶、镀金、闪耀裂隙、璀璨裂隙宝箱**（优先清理副本与裂隙宝箱避免触及 20 箱上限）。
+- **全种类宝箱批量开启**：按周期扫描宝箱队列，已支持普通、首领、章节首领宝箱，以及 **丰饶、镀金、闪耀裂隙、璀璨裂隙宝箱**（已适配 Ver 1.4.4 副本 99 箱上限）。
 - **分类别自动合成**：装备、首饰、材料分别设置开关与最高合成品级，支持「仅同等级合成」与自定义「合成忽略清单」。
 
 ![自动开箱与合成页面](docs/images/hero-ui-boxes.png)
@@ -76,13 +77,13 @@
 
 ## 快速开始与覆盖更新
 
-1. 从 [GitHub Releases](https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases) 或 [Gitee 发行版](https://gitee.com/Lyz515524127/tbhhelper/releases) 下载对应版本，解压到可写目录（本地构建产物为 `dist/TBH助手-1.4.3.14.exe`）。
+1. 从 [GitHub Releases](https://github.com/lyz1996/TBHHelper/releases) 或 [Gitee 发行版](https://gitee.com/Lyz515524127/tbhhelper/releases) 下载对应版本，解压到可写目录（本地构建产物为 `dist/TBH助手-1.4.4.1.exe`）。
 2. 从 Steam 启动 **TaskBarHero**，再运行助手 EXE。
 3. 在「账号」页点击 **连接游戏**，核对账号名与地图状态。
 4. 按需在「自动开箱」「自动腐蚀」「仓库」「地图与门票」页配置开关、门槛与保护清单，点击右上角 **一键开启**；需要暂停时点击 **全部关闭**。
 5. **覆盖更新**：先通过托盘右键或右上角「更多 → 退出助手」完全退出旧版本，再覆盖程序文件即可保留原有配置（`auto_synthesis_config.json`）与历史统计记录（`auto_synthesis_history.jsonl` / `auto_synthesis_rare_drops.jsonl`），建议提前备份目录。
 
-> 更多说明请参阅 [快速上手](docs/QUICKSTART.md) 与 [v1.4.3.14 更新说明](docs/RELEASE-v1.4.3.14.md)。
+> 更多说明请参阅 [快速上手](docs/QUICKSTART.md) 与 [v1.4.4.1 更新说明](docs/RELEASE-v1.4.4.1.md)。
 
 ---
 
@@ -91,14 +92,14 @@
 - **运行环境**：Windows 10 / 11 x64，单文件免安装，解压到可写目录后双击即可运行。无边框 HeroUI 窗口优先使用系统内置 WebView2 Runtime（若系统未安装则自动回退至 Microsoft Edge 应用窗口或默认浏览器）。
 - **杀软误报与权限**：由于采用单文件打包且运行期需要挂载游戏进程，Windows Defender 或第三方杀毒软件可能会出现误报，按需放行或添加信任即可；如果游戏是以管理员身份启动的，助手也需要右键选择 **「以管理员身份运行」** 才能正常连接。
 - **本地数据**：配置、掉落记录与价格缓存均保存在助手所在目录或本机缓存目录，发布包不包含任何个人账号或存档数据。
-- **使用提示**：游戏版本更新可能改变底层接口；请遵守游戏与平台规则，自动化涉及游戏内物品与门票操作，建议先核对保护清单与门槛再开启。如遇异常请先点击「全部关闭」，并在 [Issues](https://github.com/lyz1996/TBHHelper-1.4.3-compat/issues) 附带助手版本、游戏版本、复现步骤与脱敏日志反馈。
+- **使用提示**：游戏版本更新可能改变底层接口；请遵守游戏与平台规则，自动化涉及游戏内物品与门票操作，建议先核对保护清单与门槛再开启。如遇异常请先点击「全部关闭」，并在 [Issues](https://github.com/lyz1996/TBHHelper/issues) 附带助手版本、游戏版本、复现步骤与脱敏日志反馈。
 
 ---
 
 ## 源码结构与构建
 
 - `webui/`：React 19 + HeroUI v3 + Tailwind CSS v4 前端源码，以及进程内桥接服务 `webui/host.py`。
-- `maintenance/direct-connect/`：1.4.3 Frida 自动化脚本 `auto_synthesis_frida.js`、控制器注入层 `ui_replacement.py` 与 WebView2 无边框外壳 `webview_shell/`。
+- `maintenance/direct-connect/`：1.4.4 Frida 自动化脚本 `auto_synthesis_frida.js`、控制器注入层 `ui_replacement.py` 与 WebView2 无边框外壳 `webview_shell/`。
 - `tests/webui_host_contract.py`：本地桥接契约测试。
 - `docs/`：版本台账、发布说明、构建文档与界面样式说明。
 
@@ -116,4 +117,4 @@ npm run dev
 ## 致谢与协议
 
 - 原项目：[buguniaoOVO/TBHHelper](https://github.com/buguniaoOVO/TBHHelper)（原维护者：阿丸AWan），本项目保留原 [LICENSE](LICENSE)（MIT）与 [NOTICE.md](NOTICE.md)。
-- 当前维护者：yumizhou · [GitHub](https://github.com/lyz1996/TBHHelper-1.4.3-compat) · [Gitee](https://gitee.com/Lyz515524127/tbhhelper) · [支持页](https://ifdian.net/a/yumizhou)
+- 当前维护者：yumizhou · [GitHub](https://github.com/lyz1996/TBHHelper) · [Gitee](https://gitee.com/Lyz515524127/tbhhelper) · [支持页](https://ifdian.net/a/yumizhou)

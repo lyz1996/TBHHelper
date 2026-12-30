@@ -259,6 +259,16 @@ export default function App() {
     [dismissToast],
   );
 
+  const lastStateSigRef = useRef<string>("");
+
+  const applyFetchedState = useCallback((next: AppState) => {
+    const { timestamp: _ts, ...comparable } = next;
+    const sig = JSON.stringify(comparable);
+    if (sig === lastStateSigRef.current) return;
+    lastStateSigRef.current = sig;
+    setState(next);
+  }, []);
+
   const refresh = useCallback(async () => {
     if (preview) {
       setState((previous) =>
@@ -270,36 +280,49 @@ export default function App() {
     }
     const result = await fetchState();
     if (result.ok && result.data) {
-      setState(result.data);
+      applyFetchedState(result.data);
       setConnectionError(null);
     } else {
       setConnectionError(result.error || "助手后台暂不可用");
     }
     setLoading(false);
-  }, [preview]);
+  }, [preview, applyFetchedState]);
 
   useEffect(() => {
     if (preview) return;
     let disposed = false;
-    const tick = async () => {
-      const result = await fetchState();
-      if (disposed) return;
-      if (result.ok && result.data) {
-        setState(result.data);
-        setConnectionError(null);
-        setLoading(false);
-      } else {
-        setConnectionError(result.error || "助手后台暂不可用");
-        setLoading(false);
+    let inFlight = false;
+    const tick = async (force = false) => {
+      if (disposed || inFlight) return;
+      if (!force && document.hidden) return;
+      inFlight = true;
+      try {
+        const result = await fetchState();
+        if (disposed) return;
+        if (result.ok && result.data) {
+          applyFetchedState(result.data);
+          setConnectionError(null);
+          setLoading(false);
+        } else {
+          setConnectionError(result.error || "助手后台暂不可用");
+          setLoading(false);
+        }
+      } finally {
+        inFlight = false;
       }
     };
-    void tick();
-    const timer = window.setInterval(() => void tick(), 1200);
+    const onVisibilityChange = () => {
+      if (!document.hidden) void tick(true);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    void tick(true);
+    const timer = window.setInterval(() => void tick(false), 2000);
     return () => {
       disposed = true;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.clearInterval(timer);
     };
-  }, [preview]);
+  }, [preview, applyFetchedState]);
 
   useEffect(() => {
     if (!preview && ready) {

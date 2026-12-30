@@ -30,7 +30,7 @@ export function SynthesisPage() {
       <PageHeading
         eyebrow="Automation"
         title="自动合成"
-        subtitle="采用与游戏 1.4.3「自动填充设置」一致的类别 × 等级段 × 品级矩阵，支持与游戏内魔方设置双向导入/同步。"
+        subtitle="采用与游戏 1.4.4「自动填充设置」一致的类别 × 等级段 × 品级矩阵，支持与游戏内魔方设置双向导入/同步。"
         actions={
           <>
             <Pill tone={config.mainEnabled ? "amber" : "slate"} dot>
@@ -59,7 +59,7 @@ export function SynthesisPage() {
                 </Pill>
               </div>
               <p className="mt-2 max-w-[640px] text-[0.76rem] leading-relaxed text-white/45">
-                开启后由助手<strong className="text-white/78">全程后台脱手执行</strong>（直接调用 1.4.3 原生无 UI 批量合成接口，无需打开游戏魔方窗口）；勾选下方「装备 / 饰品 / 材料 / 圣物」矩阵即可生效，同时支持与游戏魔方双向导入/同步。
+                开启后由助手<strong className="text-white/78">全程后台脱手执行</strong>（直接调用 1.4.4 原生无 UI 批量合成接口，无需打开游戏魔方窗口）；勾选下方「装备 / 饰品 / 材料 / 圣物」矩阵即可生效，同时支持与游戏魔方双向导入/同步。
               </p>
             </div>
           </div>

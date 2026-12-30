@@ -22,7 +22,7 @@ import {
   Pill,
 } from "../components/primitives";
 
-const RELEASE_URL = "https://github.com/lyz1996/TBHHelper-1.4.3-compat/releases/latest";
+const RELEASE_URL = "https://github.com/lyz1996/TBHHelper/releases/latest";
 const SUPPORT_URL = "https://ifdian.net/a/yumizhou";
 
 export function HelpPage() {

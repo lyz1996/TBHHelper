@@ -129,6 +129,7 @@ CONFIG_SPECS = {
     "autoBoxCheckIntervalMinutes": ("auto_box_interval_var", "number", "on_rule_changed", 1, 1440),
     "autoDeposit": ("auto_deposit_unsynthable_var", "switch", "apply_runtime_config"),
     "autoDepositIntervalMinutes": ("auto_deposit_interval_var", "number", "on_rule_changed", 1, 1440),
+    "autoDepositMinGrade": ("auto_deposit_min_grade_var", "number", "on_rule_changed", 0, 9),
     # Synthesis
     "mainEnabled": ("main_enabled_var", "switch", "apply_runtime_config"),
     "sameLevelSynthesis": ("same_level_synthesis_var", "switch", "on_rule_changed"),
@@ -151,12 +152,13 @@ CONFIG_SPECS = {
     "autoTradeShipMaxPriceCny": ("auto_trade_ship_max_price_var", "number", "on_rule_changed", 0, None),
     # Map / tickets
     "autoBoss": ("auto_boss_var", "switch", "apply_runtime_config"),
+    "autoBossContinuousBattle": ("auto_boss_continuous_battle_var", "switch", "apply_runtime_config"),
     "autoHalloweenEvent": ("auto_halloween_event_var", "switch", "apply_runtime_config"),
-    "bossTicketCheckIntervalMinutes": ("ticket_check_interval_var", "number", "on_rule_changed", 1, 1440),
+    "bossTicketCheckIntervalSeconds": ("ticket_check_interval_var", "number", "on_rule_changed", 6, 86400),
     "mapSwitchMinimumIntervalSeconds": ("map_switch_interval_var", "number", "on_rule_changed", 2, 3600),
     "autoPlagueMap": ("auto_plague_map_var", "switch", "apply_runtime_config"),
     "autoPlagueStageNo": ("auto_plague_stage_var", "number", "on_rule_changed", 1, 20),
-    "autoPlagueCheckIntervalMinutes": ("auto_plague_interval_var", "number", "on_rule_changed", 1, 1440),
+    "autoPlagueCheckIntervalSeconds": ("auto_plague_interval_var", "number", "on_rule_changed", 6, 86400),
 }
 
 CHOICE_SPECS = {
@@ -1172,6 +1174,7 @@ class WebHost:
             "autoBoxCheckIntervalMinutes": self._var_int("auto_box_interval_var", 1),
             "autoDeposit": self._var_bool("auto_deposit_unsynthable_var"),
             "autoDepositIntervalMinutes": self._var_int("auto_deposit_interval_var", 10),
+            "autoDepositMinGrade": self._var_int("auto_deposit_min_grade_var", 3),
             "mainEnabled": self._var_bool("main_enabled_var"),
             "sameLevelSynthesis": self._var_bool("same_level_synthesis_var"),
             "synthesisIncludeStash": self._var_bool("synthesis_stash_var"),
@@ -1191,15 +1194,16 @@ class WebHost:
             "autoTradeShipMinPriceCny": self._var_float("auto_trade_ship_min_price_var", 1.0),
             "autoTradeShipMaxPriceCny": self._var_float("auto_trade_ship_max_price_var", 0.0),
             "autoBoss": self._var_bool("auto_boss_var"),
+            "autoBossContinuousBattle": self._var_bool("auto_boss_continuous_battle_var"),
             "autoHalloweenEvent": self._var_bool("auto_halloween_event_var"),
             "materialDungeonTier": self._var("material_dungeon_tier_var", "最高可进"),
             "goldDungeonTier": self._var("gold_dungeon_tier_var", "最高可进"),
-            "bossTicketCheckIntervalMinutes": self._var_int("ticket_check_interval_var", 1),
+            "bossTicketCheckIntervalSeconds": max(6, self._var_int("ticket_check_interval_var", 60)),
             "mapSwitchMinimumIntervalSeconds": self._var_int("map_switch_interval_var", 10),
             "autoPlagueMap": self._var_bool("auto_plague_map_var"),
             "autoPlagueDifficulty": self._var("auto_plague_difficulty_var", "折磨"),
             "autoPlagueStageNo": self._var_int("auto_plague_stage_var", 1),
-            "autoPlagueCheckIntervalMinutes": self._var_int("auto_plague_interval_var", 1),
+            "autoPlagueCheckIntervalSeconds": max(6, self._var_int("auto_plague_interval_var", 60)),
             "synthesisCategories": {
                 "equipment": {"enabled": self._var_bool("equipment_var"), "maxGrade": self._var("equipment_grade_var", "")},
                 "accessory": {"enabled": self._var_bool("accessory_var"), "maxGrade": self._var("accessory_grade_var", "")},
@@ -1231,7 +1235,10 @@ class WebHost:
             except Exception:
                 gr = ""
             rules[key] = {"enabled": en, "maxGrade": gr}
-        return _matrix_from_legacy_rules(rules, corr_map, CORROSION_MATRIX_VALID, True)
+        derived = _matrix_from_legacy_rules(rules, corr_map, CORROSION_MATRIX_VALID, True)
+        if isinstance(cfg, dict):
+            cfg["corrosionMatrix"] = derived
+        return derived
 
     def _effective_synthesis_matrix(self):
         cfg = getattr(self.app, "cfg", None)
@@ -1245,7 +1252,10 @@ class WebHost:
             "material": {"enabled": self._var_bool("material_var"), "maxGrade": self._var("material_grade_var", "")},
             "relic": {"enabled": False, "maxGrade": ""},
         }
-        return _matrix_from_legacy_rules(rules, {}, SYNTHESIS_MATRIX_VALID, True)
+        derived = _matrix_from_legacy_rules(rules, {}, SYNTHESIS_MATRIX_VALID, True)
+        if isinstance(cfg, dict):
+            cfg["synthesisMatrix"] = derived
+        return derived
 
     def _apply_matrix_to_controller(self, target, matrix):
         app = self.app

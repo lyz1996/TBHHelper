@@ -30,7 +30,7 @@ const SUPPORTED_CHEST_GROUPS = [
     hint: "支持普通地图与瘟疫之地宝箱，游戏隐藏或收起宝箱栏时仍可自动开启。",
   },
   {
-    title: "1.4.3 副本与裂隙宝箱",
+    title: "1.4.4 副本与裂隙宝箱",
     badge: "优先清理",
     items: ["丰饶宝箱", "镀金宝箱", "闪耀裂隙宝箱", "璀璨裂隙宝箱"],
     hint: "优先于普通宝箱开启，避免副本宝箱达到 20 箱上限导致溢出；不可交易裂隙装备也会写入掉落统计。",
@@ -182,7 +182,7 @@ export function BoxesPage() {
         <GlassCard>
           <CardHeader
             title="支持的宝箱类型"
-            subtitle="自动识别 1.4.3 全品类宝箱并按优先级排队开启。"
+            subtitle="自动识别 1.4.4 全品类宝箱并按优先级排队开启。"
             icon={<Boxes className="size-[17px]" />}
             action={<Pill tone="violet">共 7 类宝箱</Pill>}
           />

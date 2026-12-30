@@ -341,8 +341,19 @@ export function OverviewPage() {
         <ServiceCard
           icon={<Warehouse className="size-[17px]" />}
           title="自动存仓"
-          description="按固定间隔将背包物品转入仓库，自动避让待腐蚀物品。"
-          detail={`每 ${config.autoDepositIntervalMinutes} 分钟 · 腐蚀优先 · 支持材料仓 DLC`}
+          description="按固定间隔与品级门槛将高价值物品转入仓库，避让腐蚀与合成。"
+          detail={(() => {
+            const labels: Record<number, string> = {
+              0: "全部品级",
+              3: "传奇+",
+              4: "不朽+",
+              5: "至宝+",
+              6: "超凡+",
+              7: "天界+",
+            };
+            const minLabel = labels[config.autoDepositMinGrade] ?? "传奇+";
+            return `每 ${config.autoDepositIntervalMinutes} 分钟 · 装备${minLabel} · 支持材料仓 DLC`;
+          })()}
           enabled={config.autoDeposit}
           tone="emerald"
           onToggle={(value) => void act("config.set", { key: "autoDeposit", value })}

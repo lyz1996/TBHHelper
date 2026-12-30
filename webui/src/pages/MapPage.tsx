@@ -167,6 +167,14 @@ export function MapPage() {
               checked={config.autoBoss}
               onChange={(value) => void act("config.set", { key: "autoBoss", value })}
             />
+            <SettingSwitch
+              label="开启连战（自动重试）"
+              description="同步开启游戏内 Boss「持有灵魂石时自动重试」与丰饶/镀金「资源圣所自动重试」；开启后进图会连续自动重开直到灵魂石/门票耗尽或宝箱满。"
+              checked={config.autoBossContinuousBattle}
+              onChange={(value) =>
+                void act("config.set", { key: "autoBossContinuousBattle", value })
+              }
+            />
             <div className="rounded-[15px] border border-white/6 bg-white/[0.028] px-3.5 py-3">
               <p className="text-[0.65rem] font-semibold text-white/48">当前已启用目标</p>
               {groupedOptions.length ? (
@@ -217,12 +225,13 @@ export function MapPage() {
               </div>
               <NumberInput
                 label="检查门票间隔"
-                value={config.bossTicketCheckIntervalMinutes}
-                min={1}
-                max={1440}
-                suffix="分钟"
+                hint="最低可设为 6 秒。"
+                value={config.bossTicketCheckIntervalSeconds}
+                min={6}
+                max={86400}
+                suffix="秒"
                 onChange={(value) =>
-                  void act("config.set", { key: "bossTicketCheckIntervalMinutes", value })
+                  void act("config.set", { key: "bossTicketCheckIntervalSeconds", value })
                 }
               />
               <NumberInput
@@ -282,12 +291,13 @@ export function MapPage() {
               />
               <NumberInput
                 label="地图检测间隔"
-                value={config.autoPlagueCheckIntervalMinutes}
-                min={1}
-                max={1440}
-                suffix="分钟"
+                hint="最低可设为 6 秒。"
+                value={config.autoPlagueCheckIntervalSeconds}
+                min={6}
+                max={86400}
+                suffix="秒"
                 onChange={(value) =>
-                  void act("config.set", { key: "autoPlagueCheckIntervalMinutes", value })
+                  void act("config.set", { key: "autoPlagueCheckIntervalSeconds", value })
                 }
               />
               <div className="flex flex-col justify-end">
