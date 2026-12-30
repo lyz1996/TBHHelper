@@ -17,6 +17,7 @@ import {
 import { OverviewPage } from "./pages/OverviewPage";
 import { AccountsPage } from "./pages/AccountsPage";
 import { BoxesPage } from "./pages/BoxesPage";
+import { SynthesisPage } from "./pages/SynthesisPage";
 import { CorrosionPage } from "./pages/CorrosionPage";
 import { WarehousePage } from "./pages/WarehousePage";
 import { StatsPage } from "./pages/StatsPage";
@@ -29,6 +30,7 @@ const VALID_PAGES: PageKey[] = [
   "overview",
   "accounts",
   "boxes",
+  "synthesis",
   "corrosion",
   "warehouse",
   "stats",
@@ -88,6 +90,18 @@ function applyPreviewAction(
           },
         },
       };
+    }
+  }
+  if (action === "matrix.save") {
+    const target = String(payload.target ?? "");
+    const matrix = payload.matrix as AppState["config"]["corrosionMatrix"] | undefined;
+    if (matrix && typeof matrix === "object") {
+      if (target === "corrosion") {
+        return { ...previous, config: { ...previous.config, corrosionMatrix: matrix } };
+      }
+      if (target === "synthesis") {
+        return { ...previous, config: { ...previous.config, synthesisMatrix: matrix } };
+      }
     }
   }
   if (action === "corrosion.rule.set") {
@@ -442,6 +456,8 @@ export default function App() {
         return <AccountsPage />;
       case "boxes":
         return <BoxesPage />;
+      case "synthesis":
+        return <SynthesisPage />;
       case "corrosion":
         return <CorrosionPage />;
       case "warehouse":

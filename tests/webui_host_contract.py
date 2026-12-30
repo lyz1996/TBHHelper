@@ -44,9 +44,20 @@ class FakeTree:
 class FakeText:
     def __init__(self, text=""):
         self.text = text
+        self.state = "disabled"
 
     def get(self, *_args):
         return self.text
+
+    def cget(self, key):
+        return self.state if key == "state" else None
+
+    def configure(self, **kwargs):
+        if "state" in kwargs:
+            self.state = kwargs["state"]
+
+    def delete(self, *_args):
+        self.text = ""
 
 
 class FakeCombo:
@@ -194,6 +205,7 @@ class FakeApp:
             "auto_deposit_interval_var": "10",
             "main_enabled_var": False,
             "same_level_synthesis_var": True,
+            "synthesis_stash_var": False,
             "auto_corrosion_var": True,
             "corrosion_stash_var": True,
             "corrosion_protect_price_var": "1.5",
@@ -484,6 +496,8 @@ class HostContractTests(unittest.TestCase):
         self.assertEqual(options["boxes"], ["BoxA", "BoxB"])
         self.host._handle_action("accounts.sandbox.save", {"boxes": ["BoxB"]})
         self.assertEqual(self.app.cfg["autoStartSandboxBoxes"], ["BoxB"])
+        self.host._handle_action("page.enter", {"page": "synthesis"})
+        self.assertIn("select:magic", self.app.calls)
         self.host._handle_action("page.enter", {"page": "warehouse"})
         self.assertIn("select:warehouse", self.app.calls)
         self.assertTrue(any(str(call).startswith("refresh_warehouse:") for call in self.app.calls))
@@ -572,6 +586,95 @@ class HostContractTests(unittest.TestCase):
         opts_off = self.host._synthesis_grade_options()
         self.assertEqual(opts_off[0], "普通及以下")
         self.assertIn("不朽及以下", opts_off)
+
+    def test_filter_matrix_save_import_and_sync(self):
+        import json
+        # Legacy rules seamlessly derive default matrices
+        cfg = self.host._build_state()["config"]
+        self.assertIn("corrosionMatrix", cfg)
+        self.assertIn("synthesisMatrix", cfg)
+        self.assertEqual(len(cfg["corrosionMatrix"]["equipment"]), 11)
+        self.assertEqual(len(cfg["synthesisMatrix"]["equipment"]), 9)
+        # Save corrosion matrix strips invalid red-X bits (row 0 valid=31)
+        res = self.host._handle_action(
+            "matrix.save",
+            {
+                "target": "corrosion",
+                "matrix": {
+                    "enabled": True,
+                    "excludeUniqueGear": True,
+                    "equipment": [1023, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                    "accessory": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                    "material": [3, 0, 0, 0],
+                    "relic": [0, 0],
+                },
+            },
+        )
+        self.assertEqual(res["matrix"]["equipment"][0], 31)
+        # Accessory has no common grade (bit 0 invalid)
+        self.assertEqual(res["matrix"]["accessory"][0], 0)
+        self.assertTrue(self.app.corrosion_category_enabled_vars["equipment"].get())
+        self.assertFalse(self.app.corrosion_category_enabled_vars["accessory"].get())
+        # Import from game via backend rpc_all
+        rpc_calls = []
+
+        def fake_rpc_all(method, *args):
+            rpc_calls.append((method, args))
+            if method == "readcubefillfilters":
+                return (
+                    {
+                        1234: json.dumps(
+                            {
+                                "ok": True,
+                                "sameLevelSynthesis": True,
+                                "corrosion": {
+                                    "enabled": True,
+                                    "excludeUniqueGear": True,
+                                    "equipment": [1, 1, 3, 7, 15, 15, 15, 31, 31, 31, 31],
+                                    "accessory": [0, 0, 2, 6, 14, 14, 14, 30, 30, 30, 30],
+                                    "material": [3, 3, 0, 3],
+                                    "relic": [0, 0],
+                                },
+                                "synthesis": {
+                                    "enabled": True,
+                                    "excludeUniqueGear": True,
+                                    "equipment": [1, 3, 7, 15, 15, 15, 31, 31, 31],
+                                    "accessory": [0, 2, 6, 14, 14, 14, 30, 30, 30],
+                                    "material": [3, 3, 0, 3],
+                                    "relic": [0, 0],
+                                },
+                            }
+                        )
+                    },
+                    {},
+                )
+            if method == "synccubefillfilters":
+                return ({1234: json.dumps({"ok": True, "saved": True})}, {})
+            return ({}, {})
+
+        self.app.backend.rpc_all = fake_rpc_all
+        imp = self.host._handle_action("matrix.importFromGame", {"target": "both"})
+        self.assertTrue(imp["imported"])
+        self.assertTrue(self.app.same_level_synthesis_var.get())
+        self.assertEqual(self.app.cfg["corrosionMatrix"]["equipment"][-1], 31)
+        synced = self.host._handle_action("matrix.syncToGame", {"target": "synthesis"})
+        self.assertTrue(synced["synced"])
+        self.assertEqual(synced["count"], 1)
+        self.assertTrue(any(name == "synccubefillfilters" for name, _ in rpc_calls))
+
+    def test_logs_clear_and_synthesis_include_stash_switch(self):
+        self.host._update_state(force=True)
+        self.assertFalse(self.host._state["config"]["synthesisIncludeStash"])
+        self.assertEqual(len(self.host._state["logs"]), 2)
+        self.host._handle_action("config.set", {"key": "synthesisIncludeStash", "value": True})
+        self.assertTrue(self.app.synthesis_stash_var.get())
+        self.host._update_state(force=True)
+        self.assertTrue(self.host._state["config"]["synthesisIncludeStash"])
+        cleared = self.host._handle_action("logs.clear", {})
+        self.assertTrue(cleared["cleared"])
+        self.assertEqual(self.app.log_text.state, "disabled")
+        self.host._update_state(force=True)
+        self.assertEqual(self.host._state["logs"], [])
 
     def test_unknown_actions_and_settings_rejected(self):
         with self.assertRaises(ValueError):

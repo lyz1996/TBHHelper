@@ -1,11 +1,8 @@
-import { useState } from "react";
 import {
   ArrowRight,
-  BookmarkX,
+  Boxes,
   CheckCircle2,
   Clock3,
-  Info,
-  Layers3,
   PackageOpen,
   ShieldCheck,
   Sparkles,
@@ -14,7 +11,6 @@ import {
 } from "lucide-react";
 import { Button } from "@heroui/react";
 import { useApp } from "../app-context";
-import { ItemRuleModal } from "../components/ItemRuleModal";
 import {
   CardHeader,
   GlassCard,
@@ -22,45 +18,39 @@ import {
   InlineNotice,
   PageHeading,
   Pill,
-  SectionLabel,
 } from "../components/primitives";
-import {
-  InlineSelect,
-  NumberInput,
-  SettingSwitch,
-  SwitchOnly,
-} from "../components/controls";
+import { NumberInput, SwitchOnly } from "../components/controls";
 import { formatNumber } from "../lib/format";
 
-const SYNTHESIS_CATEGORIES = [
-  { key: "equipment", label: "装备", hint: "武器、防具与通用装备" },
-  { key: "accessory", label: "首饰", hint: "戒指、项链与饰品" },
-  { key: "material", label: "材料", hint: "素材、精粹与合成材料" },
+const SUPPORTED_CHEST_GROUPS = [
+  {
+    title: "常规与首领宝箱",
+    badge: "基础队列",
+    items: ["普通宝箱", "首领宝箱", "章节首领宝箱"],
+    hint: "支持普通地图与瘟疫之地宝箱，游戏隐藏或收起宝箱栏时仍可自动开启。",
+  },
+  {
+    title: "1.4.3 副本与裂隙宝箱",
+    badge: "优先清理",
+    items: ["丰饶宝箱", "镀金宝箱", "闪耀裂隙宝箱", "璀璨裂隙宝箱"],
+    hint: "优先于普通宝箱开启，避免副本宝箱达到 20 箱上限导致溢出；不可交易裂隙装备也会写入掉落统计。",
+  },
 ] as const;
 
 export function BoxesPage() {
   const { state, act, navigate } = useApp();
   const { config, stats } = state;
-  const [ignoreOpen, setIgnoreOpen] = useState(false);
-  const enabledCategories = SYNTHESIS_CATEGORIES.filter(
-    (category) => config.synthesisCategories[category.key].enabled,
-  ).length;
 
   return (
     <>
       <PageHeading
         eyebrow="Automation"
         title="自动开箱"
-        subtitle="按品种顺序打开宝箱；在同一套自动化流程里，也可以开启按类别与品级上限执行的物品合成。"
+        subtitle="定时检测宝箱队列，按品种顺序批量开启并即时写入掉落统计。"
         actions={
-          <>
-            <Pill tone={config.autoOpenBoxes ? "emerald" : "slate"} dot>
-              {config.autoOpenBoxes ? "自动开箱运行中" : "自动开箱已暂停"}
-            </Pill>
-            <Pill tone={config.mainEnabled ? "violet" : "slate"} dot>
-              自动合成{config.mainEnabled ? "已启用" : "未启用"}
-            </Pill>
-          </>
+          <Pill tone={config.autoOpenBoxes ? "emerald" : "slate"} dot>
+            {config.autoOpenBoxes ? "自动开箱运行中" : "自动开箱已暂停"}
+          </Pill>
         }
       />
 
@@ -164,10 +154,10 @@ export function BoxesPage() {
           />
           <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
             {[
-              ["01", "发现宝箱", "从实时库存读取宝箱品类与数量。"],
-              ["02", "逐个开启", "一种完成后切换到下一种，避免相互抢占。"],
-              ["03", "确认消耗", "以库存数量下降作为开箱完成依据。"],
-              ["04", "写入统计", "成功事件进入宝箱与掉落记录，页面即时更新。"],
+              ["01", "发现宝箱", "从实时库存读取全部 7 类宝箱品类与数量。"],
+              ["02", "副本优先", "优先清理副本与裂隙宝箱，再批量开启普通与首领宝箱。"],
+              ["03", "满包保护", "背包满时自动暂停并在运行日志给出提示，避免无效请求。"],
+              ["04", "写入统计", "游戏确认消耗后自动进入宝箱与掉落统计，页面即时更新。"],
             ].map(([number, title, description]) => (
               <div key={number} className="flex items-start gap-3">
                 <span className="mt-0.5 font-mono text-[0.62rem] font-semibold text-violet-200/55">
@@ -182,7 +172,7 @@ export function BoxesPage() {
               </div>
             ))}
             <InlineNotice tone="info" className="mt-1">
-              开箱结果只在游戏确认后写入统计；与游戏自带连续开箱交错时，数量确认可能多等一次扫描。
+              开箱结果只在游戏确认后写入统计；即使隐藏游戏窗口或收起宝箱栏，自动开箱也会正常持续运行。
             </InlineNotice>
           </div>
         </GlassCard>
@@ -191,120 +181,58 @@ export function BoxesPage() {
       <div className="mt-3.5 grid gap-3.5 xl:grid-cols-[minmax(0,1.35fr)_minmax(310px,0.65fr)]">
         <GlassCard>
           <CardHeader
-            title="自动合成设置"
-            subtitle="合成按类别和品级上限执行；未满足条件的物品保持不变。"
-            icon={<Layers3 className="size-[17px]" />}
-            action={<Pill tone="violet">{enabledCategories} 个类别已启用</Pill>}
+            title="支持的宝箱类型"
+            subtitle="自动识别 1.4.3 全品类宝箱并按优先级排队开启。"
+            icon={<Boxes className="size-[17px]" />}
+            action={<Pill tone="violet">共 7 类宝箱</Pill>}
           />
-          <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
-            <div className="grid gap-2 sm:grid-cols-2">
-              <SettingSwitch
-                label="启用自动合成"
-                description="类别开关与品级上限同时满足时才会合成。"
-                checked={config.mainEnabled}
-                onChange={(value) =>
-                  void act("config.set", { key: "mainEnabled", value })
-                }
-              />
-              <SettingSwitch
-                label="同等级合成"
-                description="仅使用相同等级的装备或材料进行合成。"
-                checked={config.sameLevelSynthesis}
-                onChange={(value) =>
-                  void act("config.set", { key: "sameLevelSynthesis", value })
-                }
-              />
-            </div>
-            <div className="thin-scroll flex flex-col gap-2">
-              {SYNTHESIS_CATEGORIES.map((category) => {
-                const rule = config.synthesisCategories[category.key];
-                return (
-                  <div
-                    key={category.key}
-                    className="flex flex-col gap-3 rounded-[16px] border border-white/6 bg-white/[0.028] px-3.5 py-3 transition hover:border-white/10 sm:flex-row sm:items-center"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <SwitchOnly
-                        label={`${category.label}合成`}
-                        checked={rule.enabled}
-                        onChange={(value) =>
-                          void act("synthesis.category.set", {
-                            category: category.key,
-                            enabled: value,
-                          })
-                        }
-                      />
-                      <div className="min-w-0">
-                        <p className="text-[0.77rem] font-semibold text-white/80">
-                          {category.label}
-                        </p>
-                        <p className="mt-0.5 truncate text-[0.62rem] text-white/32">
-                          {category.hint}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="w-full sm:w-[170px]">
-                      <SectionLabel className="mb-1.5">最高合成品级</SectionLabel>
-                      <InlineSelect
-                        label={`${category.label}最高合成品级`}
-                        value={rule.maxGrade}
-                        options={
-                          rule.maxGrade &&
-                          !state.synthesisGradeOptions.includes(rule.maxGrade)
-                            ? [rule.maxGrade, ...state.synthesisGradeOptions]
-                            : state.synthesisGradeOptions
-                        }
-                        compact
-                        disabled={
-                          state.synthesisGradeOptions.length === 0 ||
-                          rule.maxGrade === "无可合成品级"
-                        }
-                        onChange={(value) =>
-                          void act("synthesis.category.set", {
-                            category: category.key,
-                            maxGrade: value,
-                          })
-                        }
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="flex items-center gap-2 rounded-[14px] border border-white/6 bg-white/[0.025] px-3 py-2.5 text-[0.64rem] text-white/35">
-              <Info className="size-4 flex-none text-sky-200/60" />
-              每个类别使用独立的品级上限；关闭自动合成后，合成配置仍会保留。
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-              <Button
-                size="sm"
-                variant="tertiary"
-                className="hero-ghost !h-8 !rounded-[11px] !px-2.5 text-[0.65rem]"
-                onPress={() => setIgnoreOpen(true)}
+          <div className="grid gap-3 px-4 pb-4 pt-3 sm:grid-cols-2">
+            {SUPPORTED_CHEST_GROUPS.map((group) => (
+              <div
+                key={group.title}
+                className="flex flex-col gap-2.5 rounded-[16px] border border-white/6 bg-white/[0.028] p-3.5"
               >
-                <BookmarkX className="!size-3.5" />
-                合成忽略清单
-                {state.itemRules.synthesisIgnoreItemIds.length > 0 && (
-                  <span className="ml-0.5 rounded-full border border-violet-300/15 bg-violet-400/10 px-1.5 text-[0.58rem] text-violet-100/75">
-                    {state.itemRules.synthesisIgnoreItemIds.length}
-                  </span>
-                )}
-              </Button>
-              <span className="text-[0.62rem] text-white/28">
-                忽略的物品不会进入自动合成候选。
-              </span>
-            </div>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[0.78rem] font-semibold text-white/84">{group.title}</p>
+                  <Pill tone={group.badge === "优先清理" ? "emerald" : "slate"}>
+                    {group.badge}
+                  </Pill>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {group.items.map((item) => (
+                    <span
+                      key={item}
+                      className="rounded-full border border-white/8 bg-white/[0.04] px-2.5 py-0.5 text-[0.64rem] text-white/72"
+                    >
+                      {item}
+                    </span>
+                  ))}
+                </div>
+                <p className="text-[0.64rem] leading-relaxed text-white/36">{group.hint}</p>
+              </div>
+            ))}
           </div>
         </GlassCard>
 
         <GlassCard>
           <CardHeader
             title="核心链路"
-            subtitle="自动开箱、腐蚀与存仓可同时运行。"
+            subtitle="自动开箱、合成、腐蚀与存仓协同运行。"
             icon={<ShieldCheck className="size-[17px]" />}
           />
           <div className="flex flex-col gap-2.5 px-4 pb-4 pt-3">
             <div className="grid gap-2">
+              <Button
+                variant="tertiary"
+                className="hero-ghost !h-10 !justify-between !rounded-[14px] !px-3.5 !text-[0.72rem]"
+                onPress={() => navigate("synthesis")}
+              >
+                <span className="flex items-center gap-2">
+                  <span className="size-1.5 rounded-full bg-amber-300" />
+                  自动合成
+                </span>
+                <ArrowRight className="!size-3.5" />
+              </Button>
               <Button
                 variant="tertiary"
                 className="hero-ghost !h-10 !justify-between !rounded-[14px] !px-3.5 !text-[0.72rem]"
@@ -348,8 +276,6 @@ export function BoxesPage() {
           </div>
         </GlassCard>
       </div>
-
-      <ItemRuleModal open={ignoreOpen} onOpenChange={setIgnoreOpen} />
     </>
   );
 }

@@ -16,6 +16,10 @@ import { useApp } from "../app-context";
 import { BoxTrendChart, GradeDonut } from "../components/charts";
 import { SwitchOnly } from "../components/controls";
 import {
+  countMatrixActiveCategories,
+  countMatrixTotalCells,
+} from "../components/FilterMatrixCard";
+import {
   CardHeader,
   EmptyState,
   GlassCard,
@@ -97,6 +101,7 @@ function ServiceCard({
   enabled,
   detail,
   onToggle,
+  onOpen,
   tone,
 }: {
   icon: React.ReactNode;
@@ -105,23 +110,61 @@ function ServiceCard({
   enabled: boolean;
   detail: string;
   onToggle: (checked: boolean) => void;
+  onOpen: () => void;
   tone: "violet" | "blue" | "emerald" | "amber";
 }) {
+  const handleCardClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target as Element | null;
+    if (target?.closest("[role='switch'], input, label, button, [data-card-switch='true']")) {
+      return;
+    }
+    onOpen();
+  };
+
+  const handleCardKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as Element | null;
+    if (target?.closest("[role='switch'], input, label, button, [data-card-switch='true']")) {
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onOpen();
+    }
+  };
+
   return (
-    <GlassCard interactive className="p-0">
-      <div className="flex items-start justify-between gap-3 px-4 pt-4">
-        <IconTile tone={tone} className="size-10 !rounded-[13px]">
-          {icon}
-        </IconTile>
-        <SwitchOnly checked={enabled} onChange={onToggle} label={title} />
-      </div>
-      <div className="px-4 pb-4 pt-3">
-        <div className="flex items-center gap-2">
-          <h3 className="text-[0.82rem] font-semibold text-white/86">{title}</h3>
-          <StatusDot color={enabled ? "emerald" : "slate"} />
+    <GlassCard interactive className="group p-0">
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={`进入${title}页面`}
+        className="flex h-full cursor-pointer flex-col outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50 focus-visible:rounded-[20px]"
+        onClick={handleCardClick}
+        onKeyDown={handleCardKeyDown}
+      >
+        <div className="flex items-start justify-between gap-3 px-4 pt-4">
+          <IconTile tone={tone} className="size-10 !rounded-[13px]">
+            {icon}
+          </IconTile>
+          <div
+            data-card-switch="true"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <SwitchOnly checked={enabled} onChange={onToggle} label={title} />
+          </div>
         </div>
-        <p className="mt-1 text-[0.67rem] leading-relaxed text-white/37">{description}</p>
-        <p className="mt-3 truncate text-[0.65rem] font-medium text-white/32">{detail}</p>
+        <div className="px-4 pb-4 pt-3">
+          <div className="flex items-center gap-2">
+            <h3 className="text-[0.82rem] font-semibold text-white/86 transition group-hover:text-white">
+              {title}
+            </h3>
+            <StatusDot color={enabled ? "emerald" : "slate"} />
+            <ChevronRight className="ml-auto size-3.5 text-white/25 transition duration-200 group-hover:translate-x-0.5 group-hover:text-white/65" />
+          </div>
+          <p className="mt-1 text-[0.67rem] leading-relaxed text-white/37">{description}</p>
+          <p className="mt-3 truncate text-[0.65rem] font-medium text-white/32">{detail}</p>
+        </div>
       </div>
     </GlassCard>
   );
@@ -277,42 +320,51 @@ export function OverviewPage() {
           enabled={config.autoOpenBoxes}
           tone="violet"
           onToggle={(value) => void act("config.set", { key: "autoOpenBoxes", value })}
+          onOpen={() => navigate("boxes")}
         />
         <ServiceCard
           icon={<FlaskConical className="size-[17px]" />}
           title="自动腐蚀"
-          description="逐账号评估污染与仓库占用，按规则逐项核验。"
+          description="按等级 × 品级矩阵逐账号评估污染与仓库占用。"
           detail={(() => {
-            const enabledCats = Object.values(config.corrosionRules).filter(
-              (rule) => rule.enabled,
-            ).length;
+            const cells = countMatrixTotalCells(config.corrosionMatrix);
+            const cats = countMatrixActiveCategories(config.corrosionMatrix);
             return `每 ${config.corrosionIntervalMinutes} 分钟 · ${
-              enabledCats > 0 ? `已启用 ${enabledCats} 类` : "未启用类别"
+              cells > 0 ? `矩阵 ${cats} 类 ${cells} 格` : "矩阵未勾选"
             } · 仓库 ≥${config.corrosionWarehouseThresholdPercent}%`;
           })()}
           enabled={config.autoCorrosion}
           tone="blue"
           onToggle={(value) => void act("config.set", { key: "autoCorrosion", value })}
+          onOpen={() => navigate("corrosion")}
         />
         <ServiceCard
           icon={<Warehouse className="size-[17px]" />}
           title="自动存仓"
-          description="按固定间隔将背包物品逐件转入仓库。"
-          detail={`每 ${config.autoDepositIntervalMinutes} 分钟 · 无合成价值物品优先`}
+          description="按固定间隔将背包物品转入仓库，自动避让待腐蚀物品。"
+          detail={`每 ${config.autoDepositIntervalMinutes} 分钟 · 腐蚀优先 · 支持材料仓 DLC`}
           enabled={config.autoDeposit}
           tone="emerald"
           onToggle={(value) => void act("config.set", { key: "autoDeposit", value })}
+          onOpen={() => navigate("warehouse")}
         />
         <ServiceCard
           icon={<Zap className="size-[17px]" />}
           title="自动合成"
-          description="按类别与品级上限执行物品合成。"
-          detail={`物品种类 ${
-            Object.values(config.synthesisCategories).filter((rule) => rule.enabled).length
-          } 类 · 同级合成${config.sameLevelSynthesis ? "开启" : "关闭"}`}
+          description="后台原生批量脱手合成，按等级段 × 品级矩阵精准选品。"
+          detail={(() => {
+            const cells = countMatrixTotalCells(config.synthesisMatrix);
+            const cats = countMatrixActiveCategories(config.synthesisMatrix);
+            return `${
+              cells > 0 ? `矩阵 ${cats} 类 ${cells} 格` : "矩阵未勾选"
+            } · ${config.synthesisIncludeStash ? "含仓库" : "仅背包"} · 同级${
+              config.sameLevelSynthesis ? "开" : "关"
+            }`;
+          })()}
           enabled={config.mainEnabled}
           tone="amber"
           onToggle={(value) => void act("config.set", { key: "mainEnabled", value })}
+          onOpen={() => navigate("synthesis")}
         />
       </div>
 

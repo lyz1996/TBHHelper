@@ -31,6 +31,7 @@ PAGE_TO_HIDDEN = {
     "overview": "overview",
     "accounts": "accounts",
     "boxes": "magic",
+    "synthesis": "magic",
     "corrosion": "magic",
     "warehouse": "warehouse",
     "stats": "stats",
@@ -39,6 +40,76 @@ PAGE_TO_HIDDEN = {
     "settings": "settings",
     "help": "help",
 }
+
+CORROSION_MATRIX_VALID = {
+    "equipment": [31, 31, 31, 63, 127, 255, 511, 1023, 1023, 1023, 1023],
+    "accessory": [30, 30, 30, 62, 126, 254, 510, 1022, 1022, 1022, 1022],
+    "material": [1023, 1023, 1023, 1023],
+    "relic": [1023, 1023],
+}
+
+SYNTHESIS_MATRIX_VALID = {
+    "equipment": [15, 31, 63, 127, 255, 511, 511, 511, 511],
+    "accessory": [14, 30, 62, 126, 254, 510, 510, 510, 510],
+    "material": [511, 511, 0, 511],
+    "relic": [511, 511],
+}
+
+
+def _normalize_filter_matrix(raw, valid_spec):
+    if not isinstance(raw, dict):
+        return None
+    out = {
+        "enabled": raw.get("enabled") is not False,
+        "excludeUniqueGear": raw.get("excludeUniqueGear") is not False,
+    }
+    for cat, valid_rows in valid_spec.items():
+        src = raw.get(cat) if isinstance(raw.get(cat), list) else []
+        rows = []
+        for idx, valid_mask in enumerate(valid_rows):
+            val = _safe_int(src[idx], 0) if idx < len(src) else 0
+            if val < 0:
+                val = 0
+            rows.append(val & valid_mask)
+        out[cat] = rows
+    return out
+
+
+def _matrix_from_legacy_rules(rules, grade_label_to_val, valid_spec, default_exclude_unique=True):
+    out = {
+        "enabled": True,
+        "excludeUniqueGear": bool(default_exclude_unique),
+    }
+    for cat, valid_rows in valid_spec.items():
+        rule = rules.get(cat) if isinstance(rules, dict) and isinstance(rules.get(cat), dict) else {}
+        if rule.get("enabled") is True:
+            raw_grade = rule.get("maxGrade", "")
+            if isinstance(raw_grade, int):
+                max_g = max(0, min(9, raw_grade))
+            else:
+                max_g = _safe_int(grade_label_to_val.get(str(raw_grade)), 0)
+                if max_g == 0 and str(raw_grade):
+                    upper = str(raw_grade).split("～")[-1].removesuffix("及以下")
+                    names = ["普通", "罕见", "稀有", "传奇", "不朽", "至宝", "超凡", "天界", "神圣", "宇宙"]
+                    if upper in names:
+                        max_g = names.index(upper)
+            grade_mask = (1 << (max_g + 1)) - 1
+            out[cat] = [grade_mask & vm for vm in valid_rows]
+        else:
+            out[cat] = [0 for _ in valid_rows]
+    return out
+
+
+def _highest_bit_index(masks):
+    best = -1
+    for m in masks or []:
+        v = _safe_int(m, 0)
+        for g in range(9, -1, -1):
+            if v & (1 << g):
+                if g > best:
+                    best = g
+                break
+    return best
 
 CONFIG_SPECS = {
     # Connection / startup
@@ -61,6 +132,7 @@ CONFIG_SPECS = {
     # Synthesis
     "mainEnabled": ("main_enabled_var", "switch", "apply_runtime_config"),
     "sameLevelSynthesis": ("same_level_synthesis_var", "switch", "on_rule_changed"),
+    "synthesisIncludeStash": ("synthesis_stash_var", "switch", "on_rule_changed"),
     # Corrosion
     "autoCorrosion": ("auto_corrosion_var", "switch", "apply_runtime_config", None, None, "refresh_corrosion"),
     "corrosionIncludeStash": ("corrosion_stash_var", "switch", "on_rule_changed"),
@@ -1102,6 +1174,7 @@ class WebHost:
             "autoDepositIntervalMinutes": self._var_int("auto_deposit_interval_var", 10),
             "mainEnabled": self._var_bool("main_enabled_var"),
             "sameLevelSynthesis": self._var_bool("same_level_synthesis_var"),
+            "synthesisIncludeStash": self._var_bool("synthesis_stash_var"),
             "autoCorrosion": self._var_bool("auto_corrosion_var"),
             "corrosionIncludeStash": self._var_bool("corrosion_stash_var"),
             "corrosionProtectPriceCny": self._var_float("corrosion_protect_price_var", 0.0),
@@ -1133,8 +1206,97 @@ class WebHost:
                 "material": {"enabled": self._var_bool("material_var"), "maxGrade": self._var("material_grade_var", "")},
             },
             "corrosionRules": category_map("corrosion_category_enabled_vars", "corrosion_category_grade_vars"),
+            "corrosionMatrix": self._effective_corrosion_matrix(),
+            "synthesisMatrix": self._effective_synthesis_matrix(),
             "showDropPreview": False,
         }
+
+    def _effective_corrosion_matrix(self):
+        cfg = getattr(self.app, "cfg", None)
+        saved = cfg.get("corrosionMatrix") if isinstance(cfg, dict) else None
+        norm = _normalize_filter_matrix(saved, CORROSION_MATRIX_VALID)
+        if norm is not None:
+            return norm
+        corr_map = self.controller.get("CORROSION_GRADE_LABEL_TO_VALUE") or {}
+        rules = {}
+        enabled_vars = getattr(self.app, "corrosion_category_enabled_vars", {}) or {}
+        grade_vars = getattr(self.app, "corrosion_category_grade_vars", {}) or {}
+        for key, var in enabled_vars.items():
+            try:
+                en = bool(var.get())
+            except Exception:
+                en = False
+            try:
+                gr = str(grade_vars[key].get()) if key in grade_vars else ""
+            except Exception:
+                gr = ""
+            rules[key] = {"enabled": en, "maxGrade": gr}
+        return _matrix_from_legacy_rules(rules, corr_map, CORROSION_MATRIX_VALID, True)
+
+    def _effective_synthesis_matrix(self):
+        cfg = getattr(self.app, "cfg", None)
+        saved = cfg.get("synthesisMatrix") if isinstance(cfg, dict) else None
+        norm = _normalize_filter_matrix(saved, SYNTHESIS_MATRIX_VALID)
+        if norm is not None:
+            return norm
+        rules = {
+            "equipment": {"enabled": self._var_bool("equipment_var"), "maxGrade": self._var("equipment_grade_var", "")},
+            "accessory": {"enabled": self._var_bool("accessory_var"), "maxGrade": self._var("accessory_grade_var", "")},
+            "material": {"enabled": self._var_bool("material_var"), "maxGrade": self._var("material_grade_var", "")},
+            "relic": {"enabled": False, "maxGrade": ""},
+        }
+        return _matrix_from_legacy_rules(rules, {}, SYNTHESIS_MATRIX_VALID, True)
+
+    def _apply_matrix_to_controller(self, target, matrix):
+        app = self.app
+        if not isinstance(getattr(app, "cfg", None), dict):
+            app.cfg = {}
+        if target == "corrosion":
+            norm = _normalize_filter_matrix(matrix, CORROSION_MATRIX_VALID)
+            if norm is None:
+                raise ValueError("腐蚀矩阵格式无效")
+            app.cfg["corrosionMatrix"] = norm
+            enabled_vars = getattr(app, "corrosion_category_enabled_vars", {}) or {}
+            grade_vars = getattr(app, "corrosion_category_grade_vars", {}) or {}
+            val_to_label = self.controller.get("CORROSION_GRADE_VALUE_TO_LABEL") or {}
+            for cat in ("equipment", "accessory", "material", "relic"):
+                top = _highest_bit_index(norm.get(cat))
+                if cat in enabled_vars:
+                    enabled_vars[cat].set(top >= 0)
+                if top >= 0 and cat in grade_vars and top in val_to_label:
+                    grade_vars[cat].set(val_to_label[top])
+            return norm
+        if target == "synthesis":
+            norm = _normalize_filter_matrix(matrix, SYNTHESIS_MATRIX_VALID)
+            if norm is None:
+                raise ValueError("合成矩阵格式无效")
+            app.cfg["synthesisMatrix"] = norm
+            cat_vars = {"equipment": "equipment_var", "accessory": "accessory_var", "material": "material_var"}
+            grade_vars = {"equipment": "equipment_grade_var", "accessory": "accessory_grade_var", "material": "material_grade_var"}
+            names = ["普通", "罕见", "稀有", "传奇", "不朽", "至宝", "超凡", "天界", "神圣"]
+            for cat, vname in cat_vars.items():
+                top = _highest_bit_index(norm.get(cat))
+                var = getattr(app, vname, None)
+                if var is not None:
+                    var.set(top >= 0)
+                gvar = getattr(app, grade_vars[cat], None)
+                if top >= 0 and top < len(names) and gvar is not None:
+                    opts = self._synthesis_grade_options()
+                    chosen = None
+                    val_fn = self.controller.get("synthesis_grade_value")
+                    if callable(val_fn) and opts:
+                        for opt in opts:
+                            try:
+                                if val_fn(opt, -1) == top:
+                                    chosen = opt
+                                    break
+                            except Exception:
+                                pass
+                    if chosen is None:
+                        chosen = names[top] + "及以下"
+                    gvar.set(chosen)
+            return norm
+        raise ValueError("未知矩阵目标")
 
     def _synthesis_grade_options(self):
         fn = self.controller.get("synthesis_grade_options")
@@ -1240,9 +1402,31 @@ class WebHost:
             return []
         try:
             text = widget.get("1.0", "end-1c")
-            return text.splitlines()[-MAX_LOG_LINES:]
+            return [line for line in text.splitlines() if line.strip()][-MAX_LOG_LINES:]
         except Exception:
             return []
+
+    def _clear_logs(self):
+        widget = getattr(self.app, "log_text", None)
+        if widget is not None:
+            prev_state = None
+            try:
+                if hasattr(widget, "cget"):
+                    prev_state = widget.cget("state")
+                if hasattr(widget, "configure") and prev_state == "disabled":
+                    widget.configure(state="normal")
+            except Exception:
+                prev_state = None
+            try:
+                if hasattr(widget, "delete"):
+                    widget.delete("1.0", "end")
+            finally:
+                try:
+                    if hasattr(widget, "configure") and prev_state == "disabled":
+                        widget.configure(state="disabled")
+                except Exception:
+                    pass
+        return {"cleared": True}
 
     def _item_catalog(self):
         catalog = self.controller.get("ITEM_CATALOG")
@@ -1615,6 +1799,78 @@ class WebHost:
             if callable(callback):
                 callback()
             return {"category": category}
+        if action == "matrix.save":
+            target = str(payload.get("target") or "")
+            matrix = payload.get("matrix")
+            if target not in ("corrosion", "synthesis") or not isinstance(matrix, dict):
+                raise ValueError("矩阵设置参数无效")
+            saved = self._apply_matrix_to_controller(target, matrix)
+            callback = getattr(app, "on_rule_changed", None)
+            if callable(callback):
+                callback()
+            return {"target": target, "matrix": saved}
+        if action == "matrix.importFromGame":
+            target = str(payload.get("target") or "both")
+            if target not in ("corrosion", "synthesis", "both"):
+                raise ValueError("无效的导入目标")
+            backend = getattr(app, "backend", None)
+            if backend is None or not getattr(backend, "connected", lambda: False)():
+                raise ValueError("请先连接运行中的游戏，再从游戏导入自动填充设置")
+            results, rpc_errors = backend.rpc_all("readcubefillfilters")
+            parsed = None
+            for _pid, raw in (results or {}).items():
+                try:
+                    obj = json.loads(raw) if isinstance(raw, str) else raw
+                except Exception:
+                    continue
+                if isinstance(obj, dict) and obj.get("ok"):
+                    parsed = obj
+                    break
+            if not parsed:
+                err_msg = ""
+                if isinstance(rpc_errors, dict) and rpc_errors:
+                    err_msg = str(next(iter(rpc_errors.values())))
+                raise ValueError("读取游戏自动填充设置失败" + (f"：{err_msg}" if err_msg else ""))
+            imported = {}
+            if target in ("corrosion", "both") and isinstance(parsed.get("corrosion"), dict):
+                imported["corrosion"] = self._apply_matrix_to_controller("corrosion", parsed["corrosion"])
+            if target in ("synthesis", "both") and isinstance(parsed.get("synthesis"), dict):
+                imported["synthesis"] = self._apply_matrix_to_controller("synthesis", parsed["synthesis"])
+                same_lv = parsed.get("sameLevelSynthesis")
+                if isinstance(same_lv, bool) and getattr(app, "same_level_synthesis_var", None) is not None:
+                    app.same_level_synthesis_var.set(same_lv)
+            callback = getattr(app, "on_rule_changed", None)
+            if callable(callback):
+                callback()
+            return {"imported": True, "target": target, "matrices": imported}
+        if action == "matrix.syncToGame":
+            target = str(payload.get("target") or "synthesis")
+            if target not in ("corrosion", "synthesis", "both"):
+                raise ValueError("无效的同步目标")
+            backend = getattr(app, "backend", None)
+            if backend is None or not getattr(backend, "connected", lambda: False)():
+                raise ValueError("请先连接运行中的游戏，再同步到游戏魔方")
+            sync_payload = {}
+            if target in ("synthesis", "both"):
+                sync_payload["synthesis"] = self._effective_synthesis_matrix()
+                sync_payload["sameLevelSynthesis"] = self._var_bool("same_level_synthesis_var")
+            if target in ("corrosion", "both"):
+                sync_payload["corrosion"] = self._effective_corrosion_matrix()
+            results, rpc_errors = backend.rpc_all("synccubefillfilters", json.dumps(sync_payload, ensure_ascii=False))
+            synced_count = 0
+            for _pid, raw in (results or {}).items():
+                try:
+                    obj = json.loads(raw) if isinstance(raw, str) else raw
+                    if isinstance(obj, dict) and obj.get("ok"):
+                        synced_count += 1
+                except Exception:
+                    pass
+            if synced_count <= 0:
+                err_msg = ""
+                if isinstance(rpc_errors, dict) and rpc_errors:
+                    err_msg = str(next(iter(rpc_errors.values())))
+                raise ValueError("同步到游戏魔方失败" + (f"：{err_msg}" if err_msg else ""))
+            return {"synced": True, "count": synced_count}
         if action == "challenge.save":
             rules = payload.get("rules")
             if not isinstance(rules, dict):
@@ -1750,6 +2006,8 @@ class WebHost:
             if hasattr(app, "_ui_refresh_drop_statistics"):
                 app._ui_refresh_drop_statistics(True)
             return {"requested": True}
+        if action == "logs.clear":
+            return self._clear_logs()
         if action == "logs.openFolder":
             callback = getattr(app, "open_log_dir", None)
             if callable(callback):

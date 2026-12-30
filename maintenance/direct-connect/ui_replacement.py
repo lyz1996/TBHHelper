@@ -1277,13 +1277,14 @@ def _build_ui(self):
                     restored = True
             if not restored:
                 # Fresh installs and configurations created before the
-                # previous-state snapshot existed use the established safe set.
-                for variable_name in ('auto_open_boxes_var', 'auto_corrosion_var', 'auto_deposit_unsynthable_var'):
+                # previous-state snapshot existed enable only safe non-intrusive
+                # defaults (never auto-enable auto-deposit unasked).
+                for variable_name in ('auto_open_boxes_var', 'auto_corrosion_var'):
                     variable = getattr(self, variable_name, None)
                     if variable is not None:
                         variable.set(True)
                         restored = True
-                self.thread_log('一键开启：没有可恢复的上次设置，已启用自动开箱、自动腐蚀和自动存仓；门票挑战及地图跳转保持关闭。')
+                self.thread_log('一键开启：没有可恢复的上次设置，已启用自动开箱与自动腐蚀；自动存仓、门票挑战及地图跳转保持关闭。')
         self.auto_attach_var.set(True)
         try:
             cfg = self.save_ui_config()
@@ -2748,7 +2749,27 @@ def _build_ui(self):
                 self.after(0, lambda values=identities: apply_account_identities(values))
             except Exception:
                 pass
-        return original_runtime_health_check(instances)
+        # In 1.4.3 the helper delegates cube synthesis execution to the game's
+        # built-in Cube auto-synthesis. When main_enabled_var is ON, align
+        # synthesisEnabled in the health audit snapshot so the controller does
+        # not loop on configuration-mismatch and restart startLoop() every 16s.
+        checked_instances = instances
+        try:
+            main_on = bool(getattr(self, 'main_enabled_var', None).get())
+            if main_on and isinstance(instances, list):
+                checked_instances = []
+                for inst in instances:
+                    if isinstance(inst, dict) and isinstance(inst.get('status'), dict):
+                        patched_status = dict(inst['status'])
+                        patched_status['synthesisEnabled'] = True
+                        patched_inst = dict(inst)
+                        patched_inst['status'] = patched_status
+                        checked_instances.append(patched_inst)
+                    else:
+                        checked_instances.append(inst)
+        except Exception:
+            checked_instances = instances
+        return original_runtime_health_check(checked_instances)
     self.repair_instance_runtime_health = runtime_health_with_feature_reason
 
     sidebar = ttk.Frame(self, style='Sidebar.TFrame', padding=(14, 18, 12, 12))
@@ -3209,7 +3230,9 @@ def _build_ui(self):
     self.auto_deposit_switch.grid(row=0, column=2, sticky='w', pady=3)
     self.runtime_controls.append((self.auto_deposit_switch, 'normal'))
     self.same_level_synthesis_var = tk.BooleanVar(value=self.cfg.get('sameLevelSynthesis', False) is True)
+    self.synthesis_stash_var = tk.BooleanVar(value=self.cfg.get('synthesisIncludeStash') is True)
     ttk.Checkbutton(synthesis_body, text='同等级合成', variable=self.same_level_synthesis_var, command=self.on_rule_changed).grid(row=1, column=0, sticky='w', pady=3)
+    ttk.Checkbutton(synthesis_body, text='仓库物品参与合成', variable=self.synthesis_stash_var, command=self.on_rule_changed).grid(row=1, column=2, sticky='w', pady=3)
     cats = self.cfg.get('categories', {})
     max_grades = self.cfg.get('maxGrades', {})
     self.equipment_var = tk.BooleanVar(value=bool(cats.get('equipment', False)) if self.license_valid else True)
@@ -3939,6 +3962,8 @@ def _build_ui(self):
         # Kept as a nested builder callback: it shares the original save path
         # and rewrites the extended automation fields before persisting.
         last_automation_settings = copy.deepcopy((self.cfg or {}).get('lastAutomationSettings') or {})
+        saved_corrosion_matrix = copy.deepcopy((self.cfg or {}).get('corrosionMatrix'))
+        saved_synthesis_matrix = copy.deepcopy((self.cfg or {}).get('synthesisMatrix'))
         trade_ship_locked_uids = normalize_trade_ship_locked_uids(
             list((self.cfg or {}).get('tradeShipLockedUids') or []) +
             list(load_config().get('tradeShipLockedUids') or []))
@@ -3948,6 +3973,23 @@ def _build_ui(self):
         timed_uids={row['uid'] for row in deferred_items}
         trade_ship_locked_uids=[uid for uid in trade_ship_locked_uids if uid not in timed_uids]
         cfg = original_save_ui_config()
+        # Keep lastAutomationSettings in sync whenever at least one automation
+        # switch is enabled, so manually turning OFF auto-deposit (or any other
+        # feature) is never resurrected by a later "一键开启".
+        current_feature_snapshot = {
+            'mainEnabled': bool(getattr(self, 'main_enabled_var', None).get()) if getattr(self, 'main_enabled_var', None) is not None else False,
+            'autoOpenBoxes': bool(getattr(self, 'auto_open_boxes_var', None).get()) if getattr(self, 'auto_open_boxes_var', None) is not None else False,
+            'autoCorrosion': bool(getattr(self, 'auto_corrosion_var', None).get()) if getattr(self, 'auto_corrosion_var', None) is not None else False,
+            'autoDepositUnsynthable': bool(getattr(self, 'auto_deposit_unsynthable_var', None).get()) if getattr(self, 'auto_deposit_unsynthable_var', None) is not None else False,
+            'autoTradeShip': bool(getattr(self, 'auto_trade_ship_var', None).get()) if getattr(self, 'auto_trade_ship_var', None) is not None else False,
+            'autoBoss': bool(getattr(self, 'auto_boss_var', None).get()) if getattr(self, 'auto_boss_var', None) is not None else False,
+            'autoHalloweenEvent': bool(getattr(self, 'auto_halloween_event_var', None).get()) if getattr(self, 'auto_halloween_event_var', None) is not None else False,
+            'autoPlagueMapEnabled': bool(getattr(self, 'auto_plague_map_var', None).get()) if getattr(self, 'auto_plague_map_var', None) is not None else False,
+            'showDropPreview': False,
+            'plaguePriceScanEnabled': bool(getattr(self, 'plague_price_scan_var', None).get()) if getattr(self, 'plague_price_scan_var', None) is not None else False,
+        }
+        if any(current_feature_snapshot.values()):
+            last_automation_settings = current_feature_snapshot
 
         auto_update_check = (bool(self.auto_update_check_var.get())
             if getattr(self, 'auto_update_check_var', None) is not None else True)
@@ -4002,6 +4044,9 @@ def _build_ui(self):
             'corrosionWarehouseThresholdPercent': max(1, min(100, safe_int(self.corrosion_warehouse_threshold_var.get(), 50))),
             'corrosionPollutionThreshold': max(0, min(1000000, safe_int(self.corrosion_pollution_threshold_var.get(), 300))),
             'corrosionCategoryRules': corrosion_category_rules,
+            'corrosionMatrix': saved_corrosion_matrix if isinstance(saved_corrosion_matrix, dict) else None,
+            'synthesisMatrix': saved_synthesis_matrix if isinstance(saved_synthesis_matrix, dict) else None,
+            'synthesisIncludeStash': self.synthesis_stash_var.get() is True,
             'corrosionProtectPriceCny': normalize_nonnegative_float(self.corrosion_protect_price_var.get(), 0.0),
             'corrosionProtectOfferingMaterials': self.corrosion_protect_offering_var.get() is True,
             'corrosionProtectSoulstones': self.corrosion_protect_soulstones_var.get() is True,
@@ -4022,6 +4067,7 @@ def _build_ui(self):
     def apply_config_to_ui_with_feature_rules(cfg):
         result = original_apply_config_to_ui(cfg)
         self.auto_update_check_var.set(self.cfg.get('autoUpdateCheck', True) is not False)
+        self.synthesis_stash_var.set(self.cfg.get('synthesisIncludeStash') is True)
         self.auto_deposit_interval_var.set(str(self.cfg.get('autoDepositIntervalMinutes', 10)))
         self.auto_box_interval_var.set(str(self.cfg.get('autoBoxCheckIntervalMinutes', 1)))
         self.auto_trade_ship_interval_var.set(str(self.cfg.get('autoTradeShipIntervalMinutes', 1)))

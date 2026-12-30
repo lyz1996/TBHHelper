@@ -67,7 +67,7 @@ const challengeTargets = Object.fromEntries(
 
 export const demoState: AppState = {
   apiVersion: 1,
-  version: "1.4.3.13",
+  version: "1.4.3.14",
   timestamp: Date.now() / 1000,
   uiPage: "overview",
   connected: true,
@@ -80,7 +80,7 @@ export const demoState: AppState = {
   autoState: "自动化已运行",
   corrosionSummary: "已启用",
   footerStatus: "就绪 · 已连接 2 个账号",
-  updateStatus: "已是最新版本 v1.4.3.13",
+  updateStatus: "已是最新版本 v1.4.3.14",
   accountCountLabel: "已连接 2 个账号",
   accountEmptyMessage: "还没有连接游戏。",
   accounts: [
@@ -144,6 +144,7 @@ export const demoState: AppState = {
     autoDepositIntervalMinutes: 10,
     mainEnabled: false,
     sameLevelSynthesis: false,
+    synthesisIncludeStash: false,
     autoCorrosion: true,
     corrosionIncludeStash: true,
     corrosionProtectPriceCny: 1.5,
@@ -179,6 +180,22 @@ export const demoState: AppState = {
       material: { enabled: true, maxGrade: "罕见及以下" },
       accessory: { enabled: true, maxGrade: "稀有及以下" },
       relic: { enabled: false, maxGrade: "普通及以下" },
+    },
+    corrosionMatrix: {
+      enabled: true,
+      excludeUniqueGear: true,
+      equipment: [1, 1, 3, 7, 15, 15, 15, 31, 31, 31, 31],
+      accessory: [0, 0, 2, 6, 14, 14, 14, 30, 30, 30, 30],
+      material: [3, 3, 0, 3],
+      relic: [0, 0],
+    },
+    synthesisMatrix: {
+      enabled: true,
+      excludeUniqueGear: true,
+      equipment: [1, 3, 7, 15, 15, 15, 31, 31, 31],
+      accessory: [0, 2, 6, 14, 14, 14, 30, 30, 30],
+      material: [3, 3, 0, 3],
+      relic: [0, 0],
     },
     showDropPreview: false,
   },

@@ -45,7 +45,9 @@ export function pageMeta(page: string): { title: string; subtitle: string } {
     case "accounts":
       return { title: "账号与连接", subtitle: "本机游戏和多开游戏，统一连接与查看" };
     case "boxes":
-      return { title: "自动开箱", subtitle: "定时开启宝箱，并按类别与品级控制自动合成" };
+      return { title: "自动开箱", subtitle: "按宝箱品种批量开启，确认后即时写入掉落统计" };
+    case "synthesis":
+      return { title: "自动合成", subtitle: "按类别与品级上限管理物品合成规则与忽略清单" };
     case "corrosion":
       return { title: "自动腐蚀", subtitle: "按账号评估污染度与仓库占用，逐项核验腐蚀规则" };
     case "warehouse":

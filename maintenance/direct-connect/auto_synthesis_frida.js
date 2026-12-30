@@ -1,6 +1,6 @@
 'use strict';
 
-var SCRIPT_BUILD_TAG = '20261229-build143-compat11';
+var SCRIPT_BUILD_TAG = '20261230-build143-compat14';
 // Frida reports the loaded PE image size for the 1.4.3 GameAssembly.dll.
 var GAME_ASSEMBLY_VERIFIED_SIZE = 120963072;
 var g_gameBuildMetadataVerified = false;
@@ -471,14 +471,23 @@ function findMethodInfoByManagedSignature(methodName, expectedReturn, expectedPa
     return matches.length === 1 ? matches[0] : ptr(0);
 }
 
-function findObjectsOfType(k) {
+function findObjectsOfType(k, includeInactive) {
     var objectClass = klass('UnityEngine', 'Object', 'UnityEngine.CoreModule.dll');
     if (!objectClass || objectClass.isNull() || !k || k.isNull()) return [];
+    var typeObj = il2cpp.typeGetObject(il2cpp.classGetType(k));
+    if (includeInactive) {
+        var mi2 = il2cpp.classGetMethod(objectClass, Memory.allocUtf8String('FindObjectsOfType'), 2);
+        var fp2 = !isBadPtr(mi2) ? methodPtr(mi2) : ptr(0);
+        if (!isBadPtr(fp2)) {
+            var fn2 = new NativeFunction(fp2, 'pointer', ['pointer', 'uint8', 'pointer']);
+            var arr2 = fn2(typeObj, 1, mi2);
+            return readObjectArray(arr2, 64);
+        }
+    }
     var mi = il2cpp.classGetMethod(objectClass, Memory.allocUtf8String('FindObjectsOfType'), 1);
     var fp = methodPtr(mi);
     if (!fp || fp.isNull()) return [];
     var fn = new NativeFunction(fp, 'pointer', ['pointer', 'pointer']);
-    var typeObj = il2cpp.typeGetObject(il2cpp.classGetType(k));
     var arr = fn(typeObj, mi);
     return readObjectArray(arr, 64);
 }
@@ -2974,7 +2983,7 @@ function isServerMutationQueueItem(item) {
     if(item.action==='autoPlagueUiRoute') return item.phase==='enter';
     if (['boxOpen', 'depositItem', 'tradeShipItem', 'tradeShipConfirm',
             'tradeShipFinalize', 'tradeShipProbeSlots', 'tradeShipReleaseSlot',
-            'tradeShipReleaseFinalize', 'corrosionBatch', 'bossStageEnter',
+            'tradeShipReleaseFinalize', 'corrosionBatch', 'synthesis143Pass', 'synthesis143Finish', 'bossStageEnter',
             'eventDungeonEnter', 'eventDungeonReturn', 'plagueDropStageSwitch',
             'autoPlagueStageSwitch', 'failedExchangeRecovery'].indexOf(item.action) >= 0) return true;
     return item.action === 'fullBackpackDeposit' && item.phase === 'deposit';
@@ -3067,6 +3076,10 @@ function ensureUpdateHook() {
                         processCorrosionBatch(item);
                     } else if (item.action === 'corrosionFinish') {
                         finishCorrosionBatch(item);
+                    } else if (item.action === 'synthesis143Pass') {
+                        processSynthesis143Pass(item);
+                    } else if (item.action === 'synthesis143Finish') {
+                        finishSynthesis143Batch(item);
                     } else if (item.action === 'synthesisCleanup') {
                         processSynthesisResultCleanup(item);
                     } else if (item.action === 'synthesisBatch') {
@@ -3111,6 +3124,17 @@ function ensureUpdateHook() {
                         g_corrosionLastResult = '腐蚀任务失败：' + chineseError(e);
                         corrosionLog(g_corrosionLastResult);
                         emit('auto_corrosion_failed', {error:String(e), action:item.action});
+                    } else if (item.action === 'synthesis143Pass' || item.action === 'synthesis143Finish') {
+                        g_synthesis143Queued = false;
+                        g_synthesis143FinishQueued = false;
+                        g_synthesis143InFlight = false;
+                        if (g_synthesis143Pending && g_synthesis143Pending.gcHandle) {
+                            try { api('il2cpp_gchandle_free', 'void', ['uint32'])(g_synthesis143Pending.gcHandle); } catch (ge) {}
+                        }
+                        g_synthesis143Pending = null;
+                        g_synthesis143CooldownUntil = Date.now() + 10000;
+                        g_lastResult = '1.4.3 自动合成失败：' + chineseError(e);
+                        log(g_lastResult);
                     } else if (item.action === 'bossStageEnter') {
                         g_bossStageQueued = false;
                         g_bossState = 'idle';
@@ -3330,7 +3354,45 @@ function stageBoxRightClickMethodName() {
 function findStageBoxInstances() {
     var info = classInfo(STAGEBOX_AUTO_OPEN.namespace, STAGEBOX_AUTO_OPEN.className);
     if (!info.klass || info.klass.isNull()) return [];
-    return findObjectsOfType(info.klass);
+    // 1.4.3: Fetch all StageBox instances including inactive ones so both
+    // hidden/minimized windows and dungeon/rift chest slots (EBoxType 3-6)
+    // remain reachable while active slots are still ranked first.
+    var all = findObjectsOfType(info.klass, true);
+    if (!all || !all.length) {
+        all = findObjectsOfType(info.klass, false);
+    }
+    if (!all || !all.length) return [];
+    var desiredContentType = 0;
+    try {
+        var st = currentAutoBossStage();
+        if (st && Number(st.stageType) === 2) desiredContentType = 1;
+    } catch (e) {}
+    var objNameMi = findMethodInfo('UnityEngine', 'Object', 'get_name', 0, 'UnityEngine.CoreModule.dll');
+    var compGoMi = findMethodInfo('UnityEngine', 'Component', 'get_gameObject', 0, 'UnityEngine.CoreModule.dll');
+    var activeMi = findMethodInfo('UnityEngine', 'GameObject', 'get_activeInHierarchy', 0, 'UnityEngine.CoreModule.dll');
+    var fnName = !isBadPtr(objNameMi) ? new NativeFunction(methodPtr(objNameMi), 'pointer', ['pointer', 'pointer']) : null;
+    var fnGo = !isBadPtr(compGoMi) ? new NativeFunction(methodPtr(compGoMi), 'pointer', ['pointer', 'pointer']) : null;
+    var fnAct = !isBadPtr(activeMi) ? new NativeFunction(methodPtr(activeMi), 'uint8', ['pointer', 'pointer']) : null;
+    var ranked = all.map(function (obj) {
+        var boxType = -1, contentType = 0, name = '', active = false;
+        try {
+            boxType = info.fields.m_boxType != null ? obj.add(info.fields.m_boxType).readS32() : -1;
+            contentType = info.fields.m_contentType != null ? obj.add(info.fields.m_contentType).readS32() : 0;
+            if (fnGo) {
+                var go = fnGo(obj, compGoMi);
+                if (!isBadPtr(go)) {
+                    if (fnName) name = il2cppString(fnName(go, objNameMi)) || '';
+                    if (fnAct) active = !!fnAct(go, activeMi);
+                }
+            }
+        } catch (e) {}
+        var isSmall = name.indexOf('Small') >= 0;
+        var wantedCt = (boxType >= 3 && boxType <= 6) ? 0 : desiredContentType;
+        var score = (active ? 0 : 20) + (contentType === wantedCt ? 0 : 10) + (isSmall ? 2 : 0);
+        return { obj: obj, score: score };
+    });
+    ranked.sort(function (a, b) { return a.score - b.score; });
+    return ranked.map(function (r) { return r.obj; });
 }
 
 function stageBoxInstanceSnapshot() {
@@ -3705,79 +3767,132 @@ function resolveBoxQueueBridge143() {
     return g_boxQueueBridge143;
 }
 
+var g_liveBoxCountFn143 = undefined;
+
+function resolveLiveBoxCountFn143() {
+    if (g_liveBoxCountFn143 !== undefined) return g_liveBoxCountFn143;
+    try {
+        var xlCls = findNestedManagedClass('zt', 'xl');
+        if (isBadPtr(xlCls)) xlCls = findClassByEnumeratedName('', 'xl');
+        if (isBadPtr(xlCls)) { g_liveBoxCountFn143 = null; return null; }
+        var mi = il2cpp.classGetMethod(xlCls, Memory.allocUtf8String('luc'), 2);
+        var fp = !isBadPtr(mi) ? methodPtr(mi) : ptr(0);
+        if (isBadPtr(fp)) { g_liveBoxCountFn143 = null; return null; }
+        g_liveBoxCountFn143 = {
+            mi: mi,
+            fn: new NativeFunction(fp, 'int32', ['int32', 'int32', 'pointer'])
+        };
+        return g_liveBoxCountFn143;
+    } catch (e) {
+        g_liveBoxCountFn143 = null;
+        return null;
+    }
+}
+
 function scanBoxSnapshot143() {
     var empty = {
         total: 0, quantities: [0, 0, 0, 0, 0, 0, 0],
         plagueQuantities: [0, 0, 0, 0, 0, 0, 0], eventQuantities: [0, 0, 0, 0, 0, 0, 0],
         types: [], entries: []
     };
-    var bridge = resolveBoxQueueBridge143();
-    var staticData = il2cpp.classGetStaticFieldData(bridge.adapter.klass);
-    if (isBadPtr(staticData)) return empty;
-    var manager = staticData.add(bridge.adapter.fields.bxxl).readPointer();
-    if (isObviouslyInvalidPtr(manager)) return empty;
-    var dict = bridge.ohuFn(manager);
-    if (isObviouslyInvalidPtr(dict)) return empty;
-    var dictFields = runtimeClassFields(il2cpp.objectGetClass(dict)).fields;
-    var count = dict.add(dictFields._count).readS32();
-    var entriesRaw = dict.add(dictFields._entries).readPointer();
-    if (count < 0 || count > 64 || isObviouslyInvalidPtr(entriesRaw)) return empty;
-    var bf = bridge.boxInfo.fields;
+    var liveCount = resolveLiveBoxCountFn143();
     var quantities = [0, 0, 0, 0, 0, 0, 0];
-    var types = [];
-    var entries = [];
+    var plagueQuantities = [0, 0, 0, 0, 0, 0, 0];
+    var eventQuantities = [0, 0, 0, 0, 0, 0, 0];
     var total = 0;
-    for (var i = 0; i < count; i++) {
-        var e = entriesRaw.add(0x20 + i * 0x18);
-        var boxType = e.add(0x08).readS32();
-        var listObj = e.add(0x10).readPointer();
-        if (isObviouslyInvalidPtr(listObj)) continue;
-        var listFields = runtimeClassFields(il2cpp.objectGetClass(listObj)).fields;
-        var n = listObj.add(listFields._size).readS32();
-        var itemsArr = listObj.add(listFields._items).readPointer();
-        if (n < 0 || n > 512 || isObviouslyInvalidPtr(itemsArr)) continue;
-        for (var j = 0; j < n; j++) {
-            var bd = itemsArr.add(0x20 + j * PTR).readPointer();
-            if (isObviouslyInvalidPtr(bd)) continue;
-            var uniqueId = bf.o_itemKey != null ? obscuredString143(bd.add(bf.o_itemKey).readPointer()) : '';
-            entries.push({
-                type: boxType,
-                name: BOX_TYPE_NAMES[boxType] || '未知宝箱',
-                contentType: 0,
-                uniqueId: uniqueId,
-                itemId: bf.itemId != null ? bd.add(bf.itemId).readS32() : 0,
-                isGet: bf.isGet != null ? bd.add(bf.isGet).readU8() : 0,
-                quantity: 1
-            });
-            if (boxType >= 0) {
-                while (quantities.length <= boxType) quantities.push(0);
-                quantities[boxType]++;
+    var hasAuthoritativeCounts = false;
+
+    if (liveCount && liveCount.fn) {
+        try {
+            for (var bt = 0; bt < 7; bt++) {
+                var c0 = Math.max(0, liveCount.fn(bt, 0, liveCount.mi) | 0);
+                var c1 = Math.max(0, liveCount.fn(bt, 1, liveCount.mi) | 0);
+                var c2 = Math.max(0, liveCount.fn(bt, 2, liveCount.mi) | 0);
+                quantities[bt] = c0;
+                plagueQuantities[bt] = c1;
+                eventQuantities[bt] = c2;
+                total += c0 + c1 + c2;
             }
-            total++;
+            hasAuthoritativeCounts = true;
+        } catch (e) {
+            hasAuthoritativeCounts = false;
+            quantities = [0, 0, 0, 0, 0, 0, 0];
+            plagueQuantities = [0, 0, 0, 0, 0, 0, 0];
+            eventQuantities = [0, 0, 0, 0, 0, 0, 0];
+            total = 0;
         }
     }
+
+    var rawEntries = [];
+    try {
+        var bridge = resolveBoxQueueBridge143();
+        var staticData = il2cpp.classGetStaticFieldData(bridge.adapter.klass);
+        if (!isBadPtr(staticData)) {
+            var manager = staticData.add(bridge.adapter.fields.bxxl).readPointer();
+            var dict = !isObviouslyInvalidPtr(manager) ? bridge.ohuFn(manager) : ptr(0);
+            if (!isObviouslyInvalidPtr(dict)) {
+                var dictFields = runtimeClassFields(il2cpp.objectGetClass(dict)).fields;
+                var count = dict.add(dictFields._count).readS32();
+                var entriesRaw = dict.add(dictFields._entries).readPointer();
+                var bf = bridge.boxInfo.fields;
+                if (count >= 0 && count <= 64 && !isObviouslyInvalidPtr(entriesRaw)) {
+                    for (var i = 0; i < count; i++) {
+                        var e = entriesRaw.add(0x20 + i * 0x18);
+                        var boxType = e.add(0x08).readS32();
+                        var listObj = e.add(0x10).readPointer();
+                        if (isObviouslyInvalidPtr(listObj)) continue;
+                        var listFields = runtimeClassFields(il2cpp.objectGetClass(listObj)).fields;
+                        var n = listObj.add(listFields._size).readS32();
+                        var itemsArr = listObj.add(listFields._items).readPointer();
+                        if (n < 0 || n > 512 || isObviouslyInvalidPtr(itemsArr)) continue;
+                        for (var j = 0; j < n; j++) {
+                            var bd = itemsArr.add(0x20 + j * PTR).readPointer();
+                            if (isObviouslyInvalidPtr(bd)) continue;
+                            var uniqueId = bf.o_itemKey != null ? obscuredString143(bd.add(bf.o_itemKey).readPointer()) : '';
+                            rawEntries.push({
+                                type: boxType,
+                                name: BOX_TYPE_NAMES[boxType] || '未知宝箱',
+                                contentType: 0,
+                                uniqueId: uniqueId,
+                                itemId: bf.itemId != null ? bd.add(bf.itemId).readS32() : 0,
+                                isGet: bf.isGet != null ? bd.add(bf.isGet).readU8() : 0,
+                                quantity: 1
+                            });
+                            if (!hasAuthoritativeCounts && boxType >= 0) {
+                                while (quantities.length <= boxType) quantities.push(0);
+                                quantities[boxType]++;
+                                total++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } catch (e) {}
+
+    if (!hasAuthoritativeCounts) {
+        plagueQuantities = quantities.slice(0);
+        eventQuantities = quantities.slice(0);
+    }
+
+    var types = [];
     for (var typeIndex = 0; typeIndex < quantities.length; typeIndex++) {
         types.push({
             type: typeIndex,
             name: BOX_TYPE_NAMES[typeIndex] || '未知宝箱',
-            quantity: quantities[typeIndex]
+            quantity: quantities[typeIndex] + plagueQuantities[typeIndex] + eventQuantities[typeIndex]
         });
     }
-    // 1.4.3 groups the live queue by EBoxType only; StageBox instances may
-    // carry contentType 0/1/2. Mirror the same queue into each content bucket
-    // so boxQuantity / boxUniqueIdsForType stay consistent before and after.
-    var plagueQuantities = quantities.slice(0);
-    var eventQuantities = quantities.slice(0);
+
+    // Attach UID entries only to (boxType, contentType) buckets that actually
+    // have openable chests according to the game's live counter xl.luc().
     var allEntries = [];
-    entries.forEach(function (entry) {
-        allEntries.push(entry);
-        if (entry.contentType !== 1) {
-            var e1 = Object.assign({}, entry, {contentType: 1});
-            allEntries.push(e1);
-        }
-        if (entry.contentType !== 2) {
-            var e2 = Object.assign({}, entry, {contentType: 2});
-            allEntries.push(e2);
+    rawEntries.forEach(function (entry) {
+        var bt = entry.type;
+        if (bt >= 0 && bt < quantities.length) {
+            if (quantities[bt] > 0) allEntries.push(Object.assign({}, entry, {contentType: 0}));
+            if (plagueQuantities[bt] > 0) allEntries.push(Object.assign({}, entry, {contentType: 1}));
+            if (eventQuantities[bt] > 0) allEntries.push(Object.assign({}, entry, {contentType: 2}));
         }
     });
     return {
@@ -5158,7 +5273,7 @@ function scheduleBoxLootResult(metadata, beforeInventory, initialProduced) {
             g_boxLastRequestedAt = 0;
             g_boxLastRequestedInventoryBefore = null;
             markSharedGameAction(3000);
-            if (g_synthesisEnabled) g_boxYieldUntil = Date.now() + 4500;
+            if (g_synthesisEnabled && g_synthesisBridgeReady) g_boxYieldUntil = Date.now() + 4500;
             return;
         }
         g_boxResultTimer = setTimeout(sampleBoxLootResult, 1000);
@@ -5175,6 +5290,10 @@ function runAutoBoxOpen(reason) {
     if (g_boxResultTimer) return '等待开箱产物入包';
     if (!g_boxOpenInFlight && ((g_lastSourceCounts || {}).backpackFull || g_boxCapacityBlocked)) {
         g_lastBoxOpenResult = '背包已满或正在清理，暂停开箱';
+        if (Date.now() - g_boxFullNoticeAt >= 300000) {
+            g_boxFullNoticeAt = Date.now();
+            boxLog('开箱失败：背包空间已满，已暂停自动开箱，请先清理背包或开启自动腐蚀/自动存仓。');
+        }
         return g_lastBoxOpenResult;
     }
     if (hasQueuedBoxOpen()) {
@@ -5323,8 +5442,12 @@ function runAutoBoxOpen(reason) {
     if (reason === 'native-batch-completion') return 'no-active-batch';
 
     if ((g_lastSourceCounts || {}).backpackFull || g_boxCapacityBlocked ||
-            (g_autoDepositUnsynthable && (g_depositQueued || g_fullBackpackDepositActive))) {
+            (g_autoDepositUnsynthable && g_fullBackpackDepositActive)) {
         g_lastBoxOpenResult = '背包已满或正在清理，暂停开箱';
+        if (Date.now() - g_boxFullNoticeAt >= 300000) {
+            g_boxFullNoticeAt = Date.now();
+            boxLog('开箱失败：背包空间已满，已暂停自动开箱，请先清理背包或开启自动腐蚀/自动存仓。');
+        }
         return g_lastBoxOpenResult;
     }
     if (g_bossStageQueued || g_bossState === 'waitingBox') return '等待关卡结束';
@@ -5343,13 +5466,16 @@ function runAutoBoxOpen(reason) {
     }
 
     var signature = boxSnapshotSignature(snapshot);
-    if (g_boxDetectedAt <= 0 || g_boxDetectedSignature !== signature) {
+    if (g_boxDetectedAt <= 0) {
+        g_boxSweepActive = true;
         g_boxDetectedAt = now;
         g_boxDetectedCount = count;
         g_boxDetectedSignature = signature;
         g_lastBoxOpenResult = 'box-detected count=' + count + ' wait=' + g_boxOpenDelayMs + 'ms';
         return g_lastBoxOpenResult;
     }
+    g_boxDetectedCount = count;
+    g_boxDetectedSignature = signature;
 
     var waited = now - g_boxDetectedAt;
     if (waited < g_boxOpenDelayMs) {
@@ -5493,6 +5619,99 @@ function getLocalInventoryManager() {
     return manager;
 }
 
+var g_itemMetaBridge143 = undefined;
+var g_itemMetaCache143 = {};
+
+function resolveItemMetaBridge143() {
+    if (g_itemMetaBridge143 !== undefined) return g_itemMetaBridge143;
+    try {
+        var caqCls = findClassByEnumeratedName('', 'caq');
+        var caqInst = !isBadPtr(caqCls) ? findStaticSingleton(caqCls, 'caq') : ptr(0);
+        if (isBadPtr(caqInst)) { g_itemMetaBridge143 = null; return null; }
+        var badiMi = il2cpp.classGetMethod(caqCls, Memory.allocUtf8String('badi'), 1);
+        var babwMi = il2cpp.classGetMethod(caqCls, Memory.allocUtf8String('babw'), 1);
+        var backMi = il2cpp.classGetMethod(caqCls, Memory.allocUtf8String('back'), 1);
+        var itemF = classInfo('TaskbarHero.Data', 'ItemInfoData').fields;
+        var gearF = classInfo('TaskbarHero.Data', 'GearInfoData').fields;
+        var matInfo = classInfo('TaskbarHero.Data', 'MaterialInfoData');
+        var matTypeOff = null;
+        Object.keys(matInfo.fieldTypes || {}).some(function (k) {
+            if (String(matInfo.fieldTypes[k] || '').indexOf('EMaterialType') >= 0) {
+                matTypeOff = matInfo.fields[k];
+                return true;
+            }
+            return false;
+        });
+        g_itemMetaBridge143 = {
+            caqInst: caqInst,
+            badiMi: badiMi,
+            badiFn: !isBadPtr(badiMi) ? new NativeFunction(methodPtr(badiMi), 'pointer', ['pointer', 'int32', 'pointer']) : null,
+            babwMi: babwMi,
+            babwFn: !isBadPtr(babwMi) ? new NativeFunction(methodPtr(babwMi), 'pointer', ['pointer', 'int32', 'pointer']) : null,
+            backMi: backMi,
+            backFn: !isBadPtr(backMi) ? new NativeFunction(methodPtr(backMi), 'pointer', ['pointer', 'int32', 'pointer']) : null,
+            itemF: itemF,
+            gearF: gearF,
+            matTypeOff: matTypeOff
+        };
+        return g_itemMetaBridge143;
+    } catch (e) {
+        g_itemMetaBridge143 = null;
+        return null;
+    }
+}
+
+function lookupItemMeta143(itemKey) {
+    var key = parseInt(itemKey, 10) || 0;
+    if (key <= 0) return null;
+    if (Object.prototype.hasOwnProperty.call(g_itemMetaCache143, key)) {
+        return g_itemMetaCache143[key];
+    }
+    var bridge = resolveItemMetaBridge143();
+    if (!bridge || !bridge.badiFn) return null;
+    try {
+        var info = bridge.badiFn(bridge.caqInst, key, bridge.badiMi);
+        if (isBadPtr(info)) {
+            g_itemMetaCache143[key] = null;
+            return null;
+        }
+        var f = bridge.itemF;
+        var gearKey = f.GearKey != null ? info.add(f.GearKey).readS32() : 0;
+        var uniqueModKey = 0;
+        if (gearKey > 0 && bridge.babwFn && bridge.gearF.UniqueModKey != null) {
+            try {
+                var ginfo = bridge.babwFn(bridge.caqInst, gearKey, bridge.babwMi);
+                if (!isBadPtr(ginfo)) uniqueModKey = ginfo.add(bridge.gearF.UniqueModKey).readS32();
+            } catch (ge) {}
+        }
+        var matType = -1;
+        if (bridge.backFn && bridge.matTypeOff != null) {
+            try {
+                var minfo = bridge.backFn(bridge.caqInst, key, bridge.backMi);
+                if (!isBadPtr(minfo)) matType = minfo.add(bridge.matTypeOff).readS32();
+            } catch (me) {}
+        }
+        var meta = {
+            itemKey: key,
+            grade: f.GRADE != null ? info.add(f.GRADE).readS32() : fallbackGrade(key),
+            synthesisType: f.ItemSynthesisType != null ? info.add(f.ItemSynthesisType).readS32() : -1,
+            level: f.Level != null ? info.add(f.Level).readS32() : 0,
+            parts: f.PARTS != null ? info.add(f.PARTS).readS32() : 0,
+            gearType: f.GEARTYPE != null ? info.add(f.GEARTYPE).readS32() : 0,
+            gearGroup: f.GearGroup != null ? info.add(f.GearGroup).readS32() : 0,
+            isUnique: uniqueModKey > 0,
+            materialType: matType,
+            isDeleted: f.IsDeletedInServer != null && info.add(f.IsDeletedInServer).readU8() !== 0,
+            temporaryBlocked: f.TemporaryBlockTradingStash != null &&
+                info.add(f.TemporaryBlockTradingStash).readU8() !== 0
+        };
+        g_itemMetaCache143[key] = meta;
+        return meta;
+    } catch (e) {
+        return null;
+    }
+}
+
 function readRuntimeItemCache143(cache, stats) {
     var mi = findMethodInfo('TaskbarHero', 'SteamInventoryAdapter', 'oxy', 0);
     var fp = methodPtr(mi);
@@ -5510,14 +5729,23 @@ function readRuntimeItemCache143(cache, stats) {
         var uid = obscuredString143(it.add(0x10).readPointer());
         if (!uid || uid === '0') continue;
         var itemKey = it.add(0x50).readS32();
+        var meta = lookupItemMeta143(itemKey);
         var cat = categoryFromItemKeyPrefix(itemKey);
-        var synthType = cat ? synthTypeByCategory[cat.key] : -1;
+        var synthType = meta ? meta.synthesisType : (cat ? synthTypeByCategory[cat.key] : -1);
+        var grade = meta ? meta.grade : fallbackGrade(itemKey);
         cache[uid] = {
             itemKey: itemKey,
-            grade: fallbackGrade(itemKey),
+            grade: grade,
             synthesisType: synthType,
-            synthable: true,
-            level: 0
+            parts: meta ? meta.parts : 0,
+            gearType: meta ? meta.gearType : 0,
+            gearGroup: meta ? meta.gearGroup : 0,
+            level: meta ? meta.level : 0,
+            isUnique: meta ? meta.isUnique === true : false,
+            materialType: meta ? meta.materialType : -1,
+            isDeleted: meta ? meta.isDeleted === true : false,
+            temporaryBlocked: meta ? meta.temporaryBlocked === true : false,
+            synthable: (synthType === 0 || synthType === 1 || synthType === 2 || synthType === 4 || synthType === 5) && grade >= 0 && grade < 9
         };
     }
     if (stats) stats.source = '1.4.3 SteamInventoryAdapter.oxy';
@@ -7078,6 +7306,8 @@ function scanInventory() {
                 gradeValue: grade,
                 synthesisType: synthType,
                 level: cache.level || 0,
+                isUnique: cache.isUnique === true,
+                materialType: cache.materialType != null ? cache.materialType : -1,
                 locked: blocked,
                 serverPending: pending,
                 deletedInServer: cache.isDeleted === true,
@@ -10213,7 +10443,30 @@ function currentPlacementSources(uid) {
     }
     scanList('inventorySaveDatas', 'InventorySaveData', '背包');
     scanList('stashSaveDatas', 'StashSaveData', '仓库');
+    scanList('materialStashSaveDatas', 'MaterialStashSaveData', '材料仓库');
     return result;
+}
+
+function materialStashItemKeyQuantity(itemKey) {
+    var targetKey = parseInt(itemKey, 10) || 0;
+    if (targetKey <= 0) return 0;
+    var player = findPlayerSaveData();
+    if (isObviouslyInvalidPtr(player)) return 0;
+    var playerInfo = classInfo('TaskbarHero', 'PlayerSaveData');
+    if (playerInfo.fields.materialStashSaveDatas == null) return 0;
+    var list = player.add(playerInfo.fields.materialStashSaveDatas).readPointer();
+    var entries = readListObjects(list);
+    var info = classInfo('TaskbarHero.EasySaveData', 'MaterialStashSaveData');
+    var keyOffset = firstFieldOffset(info.fields, ['ItemKey', 'itemKey', 'Key', 'key']);
+    var qtyOffset = firstFieldOffset(info.fields, ['Quantity', 'quantity', 'Amount', 'amount', 'Count', 'count']);
+    var total = 0;
+    for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i];
+        if (isObviouslyInvalidPtr(entry)) continue;
+        if (keyOffset != null && entry.add(keyOffset).readS32() !== targetKey) continue;
+        total += qtyOffset == null ? 1 : Math.max(1, entry.add(qtyOffset).readS32());
+    }
+    return total;
 }
 
 function backpackSourceForDeposit(row) {
@@ -10240,6 +10493,12 @@ function autoDepositCandidate(row) {
     if (!g_autoDepositAllItems && !explicitlyConfigured && !runtimeUnsynthable) return false;
     if (!row.placed || (!g_autoDepositAllItems && row.locked) || row.equipped || row.serverPending || row.deletedInServer ||
         row.temporaryBlocked || recentlyConsumedUid(row.uid)) return false;
+    // Never steal items from the backpack that match active auto-corrosion or
+    // auto-synthesis rules (unless forced by full-backpack emergency clearing,
+    // which uses currentFullBackpackDepositCandidate instead). This guarantees
+    // strict priority: corrosion > synthesis > routine stash deposit.
+    if (g_autoCorrosionEnabled && !explicitlyConfigured && corrosionCandidate(row)) return false;
+    if (g_synthesisEnabled && !explicitlyConfigured && synthesisMatrixMatchesRow(row)) return false;
     return backpackSourceForDeposit(row) != null;
 }
 
@@ -10590,6 +10849,7 @@ function processAutoDepositQueueItem(item) {
         at:Date.now(),deadlineAt:Date.now()+10000,
         beforeBackpack:placementQuantity(beforeSources,'背包'),
         beforeStash:placementQuantity(beforeSources,targetLocation),
+        beforeMaterialKeyQty:targetLocation==='材料仓库'?materialStashItemKeyQuantity(row.itemKey):0,
         requestError:requestError?chineseError(requestError):''};
     verifyAutoDepositPending();
 }
@@ -10600,8 +10860,14 @@ function placementQuantity(sources, location) {
 
 function depositMovementConfirmed(pending, afterSources) {
     var targetLoc = pending.targetLocation || '仓库';
-    return placementQuantity(afterSources,'背包')<=pending.beforeBackpack-pending.source.quantity &&
-        placementQuantity(afterSources,targetLoc)>=pending.beforeStash+pending.source.quantity;
+    var bagReduced = placementQuantity(afterSources,'背包')<=pending.beforeBackpack-pending.source.quantity;
+    if (!bagReduced) return false;
+    if (placementQuantity(afterSources,targetLoc)>=pending.beforeStash+pending.source.quantity) return true;
+    if (targetLoc === '材料仓库' && pending.row && pending.row.itemKey) {
+        var afterKeyQty = materialStashItemKeyQuantity(pending.row.itemKey);
+        if (afterKeyQty >= (pending.beforeMaterialKeyQty || 0) + pending.source.quantity) return true;
+    }
+    return false;
 }
 
 function verifyAutoDepositPending() {
@@ -10656,12 +10922,19 @@ function runAutoDepositPass(reason, scannedRows) {
     var now = Date.now();
     if (now < g_depositRetryAt) return '自动存仓等待重试';
     if (g_tradeShipPending || g_tradeShipQueued) return '等待自动交易船确认完成';
+    if (g_corrosionQueued || g_corrosionPending || g_corrosionFinishQueued || g_corrosionBatchActive) {
+        return '等待自动腐蚀优先完成';
+    }
+    if (g_synthesis143Queued || g_synthesis143InFlight) {
+        return '等待自动合成完成';
+    }
     var emergencyDeposit = g_currentFullBagClearing || g_fullBackpackDepositActive ||
         (g_lastSourceCounts || {}).backpackFull === true;
     if (!g_depositBatchActive) {
         if (!emergencyDeposit && g_lastDepositAt > 0 && now - g_lastDepositAt < g_depositCooldownMs)
             return '自动存仓等待设定间隔';
         g_depositBatchActive = true;
+        g_depositBatchUidSet = null;
     }
     var currentBuild = synthesisBridgeProfile() === SYNTHESIS_BRIDGE_CURRENT;
     // Current builds use the direct per-item MoveRequest path and keep the
@@ -10670,7 +10943,8 @@ function runAutoDepositPass(reason, scannedRows) {
     if (g_fullBackpackDepositActive || fullBackpackResult) return fullBackpackResult;
     if (g_depositQueued) return '自动存仓任务正在执行';
     if (g_queue.length || g_synthesisBatchQueued || g_synthesisCleanupQueued ||
-            g_pendingSynthesisSignature || g_boxOpenInFlight) {
+            g_synthesis143Queued || g_synthesis143Pending || g_synthesis143FinishQueued ||
+            g_pendingSynthesisSignature || g_boxOpenInFlight || g_boxResultTimer) {
         return '等待其他游戏操作完成';
     }
     if (!scannedRows) scanInventory();
@@ -10686,10 +10960,28 @@ function runAutoDepositPass(reason, scannedRows) {
     var candidates = g_currentFullBagClearing
         ? (g_lastPlacedRows || []).filter(currentFullBackpackDepositCandidate)
         : (g_lastPlacedRows || []).filter(autoDepositCandidate);
+    if (!g_currentFullBagClearing) {
+        if (!g_depositBatchUidSet) {
+            // Snapshot eligible UIDs at the start of this scheduled interval pass so
+            // newly dropped items wait for corrosion/next interval instead of keeping
+            // the deposit batch running indefinitely.
+            g_depositBatchUidSet = {};
+            candidates.forEach(function (row) { g_depositBatchUidSet[String(row.uid)] = true; });
+        } else {
+            candidates = candidates.filter(function (row) {
+                return g_depositBatchUidSet[String(row.uid)] === true;
+            });
+        }
+    }
     if (g_currentFullBagClearing) {
         candidates.forEach(function (row) { row.fullBackpackDeposit = true; });
     }
     candidates.sort(function (a, b) {
+        if (g_currentFullBagClearing) {
+            var aCorr = g_autoCorrosionEnabled && corrosionCandidate(a) ? 1 : 0;
+            var bCorr = g_autoCorrosionEnabled && corrosionCandidate(b) ? 1 : 0;
+            if (aCorr !== bCorr) return aCorr - bCorr;
+        }
         var sourceA = backpackSourceForDeposit(a);
         var sourceB = backpackSourceForDeposit(b);
         return (sourceA.index - sourceB.index) || (a.itemKey - b.itemKey) || String(a.uid).localeCompare(String(b.uid));
@@ -10698,6 +10990,7 @@ function runAutoDepositPass(reason, scannedRows) {
     if (!candidates.length) {
         g_lastDepositResult = '本账号背包中没有可存入仓库的物品';
         g_depositBatchActive = false;
+        g_depositBatchUidSet = null;
         g_lastDepositAt = Date.now();
         return g_lastDepositResult;
     }
@@ -13902,6 +14195,7 @@ var g_lastUnsynthableRows = [];
 var g_lastPlacedRows = [];
 var g_lastStashOccupiedSet = {};
 var g_lastStashUnlockedSet = {};
+var g_depositBatchUidSet = null;
 var g_synthesisBridgeReady = false;
 var g_depositQueued = false;
 var g_depositPending = null;
@@ -14000,6 +14294,7 @@ function sharedGameActionWaiting() {
 }
 var g_categories = { equipment: false, accessory: false, material: false };
 var g_sameLevelSynthesis = false;
+var g_synthesisIncludeStash = false;
 var g_maxGrades = { equipment: 8, accessory: 8, material: 8 };
 var g_autoOpenBoxes = false;
 var g_lastBoxOpenAt = 0;
@@ -14055,7 +14350,7 @@ function scheduleBoxPump(delayMs) {
     if (g_boxSweepActive) requestedDelay = Math.max(2000, requestedDelay);
     var intervalRemaining = g_boxSweepActive ? 0 : (g_lastBoxPumpAt > 0
         ? Math.max(0, g_lastBoxPumpAt + g_boxScanIntervalMs - Date.now())
-        : g_boxScanIntervalMs);
+        : 0);
     var delay = Math.max(requestedDelay, intervalRemaining);
     g_boxPumpTimer = setTimeout(function () {
         if (!g_running || !g_autoOpenBoxes) return;
@@ -14170,6 +14465,7 @@ function clearPendingSynthesis() {
 
 function synthesisInventoryMutationActive() {
     return !!(g_synthesisBatchQueued || g_synthesisCleanupQueued || g_pendingSynthesisSignature ||
+        g_synthesis143Queued || g_synthesis143Pending || g_synthesis143FinishQueued ||
         g_corrosionQueued || g_corrosionPending);
 }
 
@@ -14180,8 +14476,8 @@ function boxInventoryMutationActive() {
 
 function runAutoPass(reason, scannedRows) {
     g_lastSynthesisNoBatch = false;
-    if (!g_synthesisEnabled) {
-        g_lastResult = '合成开关已关闭';
+    if (!g_synthesisEnabled || !g_synthesisBridgeReady) {
+        g_lastResult = !g_synthesisEnabled ? '合成开关已关闭' : '1.4.3 魔方合成已交由游戏内置功能处理';
         return g_lastResult;
     }
     if (g_synthesisCleanupQueued) {
@@ -14349,10 +14645,16 @@ function runAutomationCyclePass() {
     var rows = inventoryWorkEnabled ? scanInventory() : null;
     if (g_autoBossEnabled) runAutoBossPass(rows || scanInventory());
 
-    // Every job owns its own interval/cooldown. A completed synthesis or
-    // corrosion pass no longer places the entire helper into a global sleep.
-    if (g_synthesisEnabled) runAutoPass('定时合成', rows);
+    // Strict priority order:
+    //   1) Auto-open boxes (independent box pump)
+    //   2) Auto-corrosion (clears low-grade/low-level trash first)
+    //   3) Auto-synthesis (1.4.3 headless native batch via zt.Cube.lcw + leb)
+    //   4) Auto-deposit (lowest priority, skips corrosion items & yields to active work)
     if (g_autoCorrosionEnabled) runAutoCorrosionPass(rows || scanInventory());
+    if (g_synthesisEnabled) {
+        if (g_synthesisBridgeReady) runAutoPass('定时合成', rows);
+        else runAutoSynthesis143Pass(rows);
+    }
     if (g_autoDepositUnsynthable) runAutoDepositPass('定时存仓', rows);
     if (g_autoTradeShipEnabled || g_tradeShipManualRunActive) {
         var tradeResult = runAutoTradeShipPass(
@@ -14681,6 +14983,11 @@ function preflightAutomationBridges(cfg) {
     }
     if (cfg.mainEnabled === true) {
         check('魔方接口', function () {
+            var b143 = resolveSynthesisBridge143();
+            if (b143 && b143.ready) {
+                synthesisMethodSummary = '1.4.3-headless-native:zt.Cube.lcw+leb+lec';
+                return;
+            }
             var bridge = resolveSynthesisBridge();
             var slotCountDiagnostic = cfg.mainEnabled === true
                 ? 'derived:' + synthesisSlotState(bridge).activeCount
@@ -14831,6 +15138,10 @@ function startLoop(configJson) {
     }
     g_synthesisBatchQueued = false;
     g_synthesisCleanupQueued = false;
+    g_synthesis143Queued = false;
+    g_synthesis143FinishQueued = false;
+    g_synthesis143InFlight = false;
+    g_synthesis143RejectedUids = {};
     g_depositQueued = false;
     g_depositPending = null;
     g_depositRejectedUids = {};
@@ -14856,6 +15167,8 @@ function startLoop(configJson) {
         if (!Number.isInteger(maxGrade) || maxGrade < 0 || maxGrade > 9) return;
         g_corrosionCategoryRules[key] = {enabled:rule.enabled === true,maxGrade:maxGrade};
     });
+    g_corrosionMatrix = normalizeFilterMatrix(cfg.corrosionMatrix, CORROSION_MATRIX_VALID);
+    g_synthesisMatrix = normalizeFilterMatrix(cfg.synthesisMatrix, SYNTHESIS_MATRIX_VALID);
     g_corrosionProtectPriceCny = Number(cfg.corrosionProtectPriceCny || 0);
     if (!Number.isFinite(g_corrosionProtectPriceCny) || g_corrosionProtectPriceCny < 0) g_corrosionProtectPriceCny = 0;
     g_corrosionIncludeStash = cfg.corrosionIncludeStash === true;
@@ -14980,6 +15293,7 @@ function startLoop(configJson) {
     g_cooldownMs = Math.max(0, parseInt(cfg.cooldownMs, 10) || 2500);
     g_categories = normalizeCategories(cfg.categories);
     g_sameLevelSynthesis = cfg.sameLevelSynthesis === true;
+    g_synthesisIncludeStash = cfg.synthesisIncludeStash === true;
     g_maxGrades = normalizeMaxGrades(cfg.maxGrades);
     configureGameplayFeatures(cfg);
     // allowUnsafeBoxOpen is a legacy option; auto-opening now uses only the
@@ -15016,8 +15330,15 @@ function startLoop(configJson) {
             g_synthesisBridgeReady = true;
         } catch (e1) {
             g_synthesisBridgeReady = false;
-            g_synthesisEnabled = false;
-            log('自动合成已暂停：1.4.3 游戏内置魔方合成入口已重构，当前版本暂跳过助手自动合成（不影响开箱、腐蚀、存仓与门票自动化）。');
+            var bridge143 = resolveSynthesisBridge143();
+            if (bridge143 && bridge143.ready) {
+                loadSynthesisRecipes143();
+                if (!g_startupSummaryLogged) {
+                    log('1.4.3 自动合成已就绪：将按「合成矩阵」直连游戏原生配方与服务器接口后台脱手执行（无需打开魔方，优先级：腐蚀 > 合成 > 存仓）。');
+                }
+            } else if (!g_startupSummaryLogged) {
+                log('1.4.3 自动合成桥接未就绪，已跳过合成提交。');
+            }
         }
     }
     if (g_autoDepositUnsynthable) {
@@ -15090,7 +15411,9 @@ function startLoop(configJson) {
     g_boxAttemptCount = 0;
     g_boxQueueRecoveryCount = 0;
     g_lastBoxQueueRecoveryLogAt = 0;
-    g_lastBoxPumpAt = g_autoOpenBoxes ? Date.now() : 0;
+    if (!previousRuntimeAutomation.autoOpenBoxes || !g_autoOpenBoxes) {
+        g_lastBoxPumpAt = g_autoOpenBoxes ? 0 : 0;
+    }
     g_boxSweepActive = false;
     g_boxCapacityScanAt = 0;
     g_boxFullNoticeAt = 0;
@@ -15100,7 +15423,15 @@ function startLoop(configJson) {
     g_depositCount = 0;
     g_depositConsecutiveFailures = 0;
     g_depositRetryAt = 0;
-    g_lastDepositAt = 0;
+    g_depositBatchUidSet = null;
+    if (!previousRuntimeAutomation.autoDepositUnsynthable || !g_autoDepositUnsynthable) {
+        // Only run immediately when freshly turned ON (or reset when turned OFF).
+        // Changing deposit interval or unrelated settings keeps g_lastDepositAt
+        // intact so the configured interval is strictly respected.
+        g_lastDepositAt = 0;
+    } else if (g_lastDepositAt <= 0) {
+        g_lastDepositAt = Date.now();
+    }
     g_lastDepositResult = '';
     g_lastDepositCandidateCount = 0;
     g_lastDepositFullLogAt = 0;
@@ -15151,6 +15482,7 @@ function startLoop(configJson) {
             '，合成类别[装备=' + (g_categories.equipment ? '开' : '关') +
             '，首饰=' + (g_categories.accessory ? '开' : '关') +
             '，材料=' + (g_categories.material ? '开' : '关') + ']' +
+            '，合成来源=' + (g_synthesisIncludeStash ? '背包和仓库' : '仅背包') +
             '，仅同等级=' + (g_sameLevelSynthesis ? '开启' : '关闭') +
             '，品级上限=' + JSON.stringify(g_maxGrades) + '。');
         g_startupSummaryLogged = true;
@@ -15195,6 +15527,10 @@ function stopLoop() {
     cancelPlagueUiRoute('地图任务已停止');
     g_synthesisBatchQueued = false;
     g_synthesisCleanupQueued = false;
+    g_synthesis143Queued = false;
+    g_synthesis143FinishQueued = false;
+    g_synthesis143InFlight = false;
+    g_synthesis143RejectedUids = {};
     g_depositQueued = false;
     g_depositPending = null;
     g_depositRejectedUids = {};
@@ -15820,9 +16156,838 @@ function rejectCorrosionUid(uid, reason, retryMs) {
     return state;
 }
 
+var CORROSION_MATRIX_LEVELS = [1, 5, 10, 15, 20, 30, 40, 50, 65, 80, 90];
+var CORROSION_MATRIX_VALID = {
+    equipment: [31, 31, 31, 63, 127, 255, 511, 1023, 1023, 1023, 1023],
+    accessory: [30, 30, 30, 62, 126, 254, 510, 1022, 1022, 1022, 1022],
+    material: [1023, 1023, 1023, 1023],
+    relic: [1023, 1023]
+};
+var SYNTHESIS_MATRIX_VALID = {
+    equipment: [15, 31, 63, 127, 255, 511, 511, 511, 511],
+    accessory: [14, 30, 62, 126, 254, 510, 510, 510, 510],
+    material: [511, 511, 0, 511],
+    relic: [511, 511]
+};
+var g_corrosionMatrix = null;
+var g_synthesisMatrix = null;
+
+function normalizeFilterMatrix(raw, validSpec) {
+    if (!raw || typeof raw !== 'object' || raw.enabled !== true) return null;
+    var out = {
+        enabled: true,
+        excludeUniqueGear: raw.excludeUniqueGear !== false
+    };
+    ['equipment', 'accessory', 'material', 'relic'].forEach(function (cat) {
+        var validRows = validSpec[cat] || [];
+        var src = Array.isArray(raw[cat]) ? raw[cat] : [];
+        var rows = [];
+        for (var i = 0; i < validRows.length; i++) {
+            var v = parseInt(src[i], 10);
+            if (!isFinite(v) || v < 0) v = 0;
+            rows.push(v & validRows[i]);
+        }
+        out[cat] = rows;
+    });
+    return out;
+}
+
+function matrixCategoryEnabledCount(matrix, cat) {
+    if (!matrix || !Array.isArray(matrix[cat])) return 0;
+    var count = 0;
+    for (var i = 0; i < matrix[cat].length; i++) {
+        var m = matrix[cat][i] | 0;
+        for (var g = 0; g < 10; g++) {
+            if ((m & (1 << g)) !== 0) count++;
+        }
+    }
+    return count;
+}
+
+function matrixEnabledCategories(matrix) {
+    if (!matrix || matrix.enabled !== true) return [];
+    return ['equipment', 'accessory', 'material', 'relic'].filter(function (cat) {
+        return matrixCategoryEnabledCount(matrix, cat) > 0;
+    });
+}
+
+function synthesisItemTierForRow(row, category) {
+    if (!row) return 0;
+    if (category === 'equipment' || category === 'accessory') {
+        return synthesisRecipeTierForLevel(category, row.level).tier | 0;
+    }
+    if (category === 'material') {
+        var lv = Number(row.level || 0);
+        if (!isFinite(lv) || lv <= 0) return 1;
+        return Math.max(1, Math.min(9, Math.ceil(lv / 10)));
+    }
+    if (category === 'relic') return 1;
+    return 0;
+}
+
+function synthesisMatrixRowFor(row, category) {
+    if (!row) return -1;
+    if (category === 'equipment' || category === 'accessory') {
+        var tier = synthesisItemTierForRow(row, category);
+        return tier >= 1 && tier <= 9 ? (tier - 1) : -1;
+    }
+    return corrosionMatrixRowFor(row, category);
+}
+
+function synthesisMatrixMatchesRow(row) {
+    if (!row || !g_synthesisMatrix || g_synthesisMatrix.enabled !== true) return false;
+    if (row.locked || row.equipped || row.serverPending || row.deletedInServer || row.temporaryBlocked) return false;
+    if (g_synthesisMatrix.excludeUniqueGear && row.isUnique === true) return false;
+    if (g_synthesisIgnoreItemIdSet[String(row.itemKey)] === true) return false;
+    var cat = corrosionCategoryForRow(row);
+    if (!cat) return false;
+    var grade = Number(row.gradeValue);
+    if (!isFinite(grade) || grade < 0 || grade > 8) return false;
+    var rows = g_synthesisMatrix[cat];
+    if (!Array.isArray(rows) || !rows.length) return false;
+    var rowIdx = synthesisMatrixRowFor(row, cat);
+    if (rowIdx < 0 || rowIdx >= rows.length) return false;
+    if (((rows[rowIdx] | 0) & (1 << grade)) !== 0) return true;
+    // Gear/accessory Lv50~65 overlaps row 5 (40~65) and row 6 (50~65).
+    if ((cat === 'equipment' || cat === 'accessory') && rowIdx === 6 && Number(row.level || 0) <= 65 &&
+            rows.length > 5 && (((rows[5] | 0) & (1 << grade)) !== 0)) {
+        return true;
+    }
+    return false;
+}
+
+function corrosionMatrixRowFor(row, category) {
+    if (!row) return -1;
+    if (category === 'equipment' || category === 'accessory') {
+        var lv = Number(row.level || 0);
+        if (!isFinite(lv) || lv <= 1) return 0;
+        var idx = 0;
+        for (var i = 0; i < CORROSION_MATRIX_LEVELS.length; i++) {
+            if (lv >= CORROSION_MATRIX_LEVELS[i]) idx = i;
+        }
+        return idx;
+    }
+    if (category === 'material') {
+        var mt = row.materialType != null ? Number(row.materialType) : -1;
+        if (mt === 0) return 0; // DECORATION
+        if (mt === 2) return 1; // ENGRAVING
+        if (mt === 3) return 2; // INSCRIPTION
+        if (mt === 5) return 3; // CRAFTING
+        if (mt >= 0) return -1; // SOULSTONE(1), OFFERING(4), EVENTTICKET(8), GUILDSOULSTONE(10), etc.
+        var pref = String(row.itemKey || '').substring(0, 2);
+        if (pref === '11') return 0;
+        if (pref === '12') return 1;
+        if (pref === '13') return 2;
+        if (pref === '14' || pref === '15' || pref === '18') return 3;
+        return -1;
+    }
+    if (category === 'relic') {
+        if (Number(row.synthesisType) === 4) return 1; // RELIQUARY
+        return 0; // RELIC
+    }
+    return -1;
+}
+
+function readCubeFillFilters143() {
+    requireCurrentGameBuild();
+    var cubeCls = findNestedManagedClass('zt', 'Cube');
+    if (isBadPtr(cubeCls)) throw new Error('未找到 1.4.3 魔方类 zt.Cube');
+    var ldtMi = il2cpp.classGetMethod(cubeCls, Memory.allocUtf8String('ldt'), 0);
+    if (isBadPtr(ldtMi)) throw new Error('未找到 zt.Cube.ldt');
+    var filter = new NativeFunction(methodPtr(ldtMi), 'pointer', ['pointer'])(ldtMi);
+    if (isBadPtr(filter)) throw new Error('游戏自动填充设置尚未加载');
+    var fInfo = runtimeClassFields(il2cpp.objectGetClass(filter));
+    function readOffArr(obj, off) {
+        if (off == null) return [];
+        var arr = obj.add(off).readPointer();
+        if (isBadPtr(arr)) return [];
+        var n = arr.add(0x18).readU32();
+        var out = [];
+        for (var i = 0; i < Math.min(n, 32); i++) out.push(arr.add(0x20 + i * 4).readS32());
+        return out;
+    }
+    function offToEnabled(offArr, validArr) {
+        var res = [];
+        for (var i = 0; i < validArr.length; i++) {
+            var off = i < offArr.length ? (offArr[i] | 0) : 1023;
+            res.push((~off) & validArr[i]);
+        }
+        return res;
+    }
+    var exclUnique = fInfo.fields.ExcludeUniqueGear != null ? !!filter.add(fInfo.fields.ExcludeUniqueGear).readU8() : true;
+    var sameLv = fInfo.fields.SynthesisSameLevelOnly != null ? !!filter.add(fInfo.fields.SynthesisSameLevelOnly).readU8() : false;
+    var sRelicOff = readOffArr(filter, fInfo.fields.SynthesisRelicOffGrades);
+    var sReliqOff = readOffArr(filter, fInfo.fields.SynthesisReliquaryOffGrades);
+    var synthMatrix = {
+        enabled: true,
+        excludeUniqueGear: exclUnique,
+        equipment: offToEnabled(readOffArr(filter, fInfo.fields.SynthesisGearOffGrades), SYNTHESIS_MATRIX_VALID.equipment),
+        accessory: offToEnabled(readOffArr(filter, fInfo.fields.SynthesisAccessoryOffGrades), SYNTHESIS_MATRIX_VALID.accessory),
+        material: offToEnabled(readOffArr(filter, fInfo.fields.SynthesisMaterialOffGrades), SYNTHESIS_MATRIX_VALID.material),
+        relic: offToEnabled([sRelicOff.length ? sRelicOff[0] : 1023, sReliqOff.length ? sReliqOff[0] : 1023], SYNTHESIS_MATRIX_VALID.relic)
+    };
+    var corrObj = fInfo.fields.Corrosion != null ? filter.add(fInfo.fields.Corrosion).readPointer() : ptr(0);
+    var corrMatrix = null;
+    if (!isBadPtr(corrObj)) {
+        var cInfo = runtimeClassFields(il2cpp.objectGetClass(corrObj));
+        corrMatrix = {
+            enabled: true,
+            excludeUniqueGear: exclUnique,
+            equipment: offToEnabled(readOffArr(corrObj, cInfo.fields.GearOffGrades), CORROSION_MATRIX_VALID.equipment),
+            accessory: offToEnabled(readOffArr(corrObj, cInfo.fields.AccessoryOffGrades), CORROSION_MATRIX_VALID.accessory),
+            material: offToEnabled(readOffArr(corrObj, cInfo.fields.MaterialOffGrades), CORROSION_MATRIX_VALID.material),
+            relic: offToEnabled(readOffArr(corrObj, cInfo.fields.RelicOffGrades), CORROSION_MATRIX_VALID.relic)
+        };
+    }
+    return {
+        ok: true,
+        excludeUniqueGear: exclUnique,
+        sameLevelSynthesis: sameLv,
+        synthesis: synthMatrix,
+        corrosion: corrMatrix
+    };
+}
+
+function syncCubeFillFilters143(payloadJson) {
+    requireCurrentGameBuild();
+    var payload = typeof payloadJson === 'string' ? JSON.parse(payloadJson || '{}') : (payloadJson || {});
+    var cubeCls = findNestedManagedClass('zt', 'Cube');
+    if (isBadPtr(cubeCls)) throw new Error('未找到 1.4.3 魔方类 zt.Cube');
+    var ldtMi = il2cpp.classGetMethod(cubeCls, Memory.allocUtf8String('ldt'), 0);
+    var lcmMi = il2cpp.classGetMethod(cubeCls, Memory.allocUtf8String('lcm'), 1);
+    if (isBadPtr(ldtMi) || isBadPtr(lcmMi)) throw new Error('未找到魔方填充保存接口');
+    var liveFilter = new NativeFunction(methodPtr(ldtMi), 'pointer', ['pointer'])(ldtMi);
+    if (isBadPtr(liveFilter)) throw new Error('游戏自动填充设置尚未加载');
+    var filterCls = il2cpp.objectGetClass(liveFilter);
+    var cloneMi = il2cpp.classGetMethod(filterCls, Memory.allocUtf8String('Clone'), 0);
+    var cloned = new NativeFunction(methodPtr(cloneMi), 'pointer', ['pointer', 'pointer'])(liveFilter, cloneMi);
+    var fInfo = runtimeClassFields(filterCls);
+    function writeOffArr(obj, off, enabledArr, validArr) {
+        if (off == null || !Array.isArray(enabledArr)) return;
+        var arr = obj.add(off).readPointer();
+        if (isBadPtr(arr)) return;
+        var n = arr.add(0x18).readU32();
+        for (var i = 0; i < Math.min(n, validArr.length); i++) {
+            var en = (parseInt(enabledArr[i], 10) || 0) & validArr[i];
+            arr.add(0x20 + i * 4).writeS32((~en) & 1023);
+        }
+    }
+    if (payload.synthesis && typeof payload.synthesis === 'object') {
+        var sm = payload.synthesis;
+        writeOffArr(cloned, fInfo.fields.SynthesisGearOffGrades, sm.equipment, SYNTHESIS_MATRIX_VALID.equipment);
+        writeOffArr(cloned, fInfo.fields.SynthesisAccessoryOffGrades, sm.accessory, SYNTHESIS_MATRIX_VALID.accessory);
+        writeOffArr(cloned, fInfo.fields.SynthesisMaterialOffGrades, sm.material, SYNTHESIS_MATRIX_VALID.material);
+        if (Array.isArray(sm.relic)) {
+            writeOffArr(cloned, fInfo.fields.SynthesisRelicOffGrades, [sm.relic[0] || 0], [SYNTHESIS_MATRIX_VALID.relic[0]]);
+            writeOffArr(cloned, fInfo.fields.SynthesisReliquaryOffGrades, [sm.relic[1] || 0], [SYNTHESIS_MATRIX_VALID.relic[1]]);
+        }
+        if (fInfo.fields.ExcludeUniqueGear != null && typeof sm.excludeUniqueGear === 'boolean') {
+            cloned.add(fInfo.fields.ExcludeUniqueGear).writeU8(sm.excludeUniqueGear ? 1 : 0);
+        }
+    }
+    if (fInfo.fields.SynthesisSameLevelOnly != null && typeof payload.sameLevelSynthesis === 'boolean') {
+        cloned.add(fInfo.fields.SynthesisSameLevelOnly).writeU8(payload.sameLevelSynthesis ? 1 : 0);
+    }
+    if (payload.corrosion && typeof payload.corrosion === 'object' && fInfo.fields.Corrosion != null) {
+        var corrObj = cloned.add(fInfo.fields.Corrosion).readPointer();
+        if (!isBadPtr(corrObj)) {
+            var cInfo = runtimeClassFields(il2cpp.objectGetClass(corrObj));
+            var cm = payload.corrosion;
+            writeOffArr(corrObj, cInfo.fields.GearOffGrades, cm.equipment, CORROSION_MATRIX_VALID.equipment);
+            writeOffArr(corrObj, cInfo.fields.AccessoryOffGrades, cm.accessory, CORROSION_MATRIX_VALID.accessory);
+            writeOffArr(corrObj, cInfo.fields.MaterialOffGrades, cm.material, CORROSION_MATRIX_VALID.material);
+            writeOffArr(corrObj, cInfo.fields.RelicOffGrades, cm.relic, CORROSION_MATRIX_VALID.relic);
+        }
+    }
+    var saved = !!new NativeFunction(methodPtr(lcmMi), 'uint8', ['pointer', 'pointer'])(cloned, lcmMi);
+    return { ok: true, saved: saved };
+}
+
+var g_synthesis143Bridge = undefined;
+var g_synthesis143RecipesCache = null;
+var g_synthesis143Listeners = [];
+var g_synthesis143Queued = false;
+var g_synthesis143FinishQueued = false;
+var g_synthesis143InFlight = false;
+var g_synthesis143InFlightAt = 0;
+var g_synthesis143Pending = null;
+var g_synthesis143CooldownUntil = 0;
+var g_synthesis143RejectedUids = {};
+
+function localSaveUpdateItemQuantities(countsMap) {
+    if (!countsMap || !Object.keys(countsMap).length) return 0;
+    var player = findPlayerSaveData();
+    if (isObviouslyInvalidPtr(player)) return 0;
+    var playerInfo = classInfo('TaskbarHero', 'PlayerSaveData');
+    var pfields = playerInfo.fields || {};
+    var updated = 0;
+    [['inventorySaveDatas', 'InventorySaveData'],
+     ['stashSaveDatas', 'StashSaveData'],
+     ['materialStashSaveDatas', 'MaterialStashSaveData']].forEach(function (pair) {
+        if (pfields[pair[0]] == null) return;
+        var list = player.add(pfields[pair[0]]).readPointer();
+        if (isObviouslyInvalidPtr(list)) return;
+        var info = classInfo('TaskbarHero.EasySaveData', pair[1]);
+        var uidOffset = firstFieldOffset(info.fields, ['ItemUniqueId', 'itemUniqueId', 'UniqueId', 'uniqueId']);
+        var quantityOffset = firstFieldOffset(info.fields, ['Quantity', 'quantity']);
+        if (uidOffset == null || quantityOffset == null) return;
+        var remainingByUid = {};
+        Object.keys(countsMap).forEach(function (k) {
+            var v = parseInt(countsMap[k], 10);
+            if (isFinite(v) && v > 0) remainingByUid[k] = v;
+        });
+        readListObjects(list).forEach(function (row) {
+            var uid = readU64Text(row.add(uidOffset));
+            if (!Object.prototype.hasOwnProperty.call(remainingByUid, uid)) return;
+            var cur = row.add(quantityOffset).readS32();
+            var target = remainingByUid[uid];
+            if (cur > target) {
+                row.add(quantityOffset).writeS32(target);
+                updated++;
+            }
+            remainingByUid[uid] = Math.max(0, target - Math.min(cur, target));
+        });
+    });
+    return updated;
+}
+
+function loadSynthesisRecipes143() {
+    if (g_synthesis143RecipesCache && g_synthesis143RecipesCache.length) {
+        return g_synthesis143RecipesCache;
+    }
+    var metaBridge = resolveItemMetaBridge143();
+    if (!metaBridge || isBadPtr(metaBridge.caqInst)) return [];
+    var ceea = metaBridge.caqInst.add(0x200).readPointer();
+    if (isObviouslyInvalidPtr(ceea)) return [];
+    var items = ceea.add(0x10).readPointer();
+    var size = ceea.add(0x18).readS32();
+    if (isObviouslyInvalidPtr(items) || size <= 0 || size > 5000) return [];
+    var recipes = [];
+    for (var i = 0; i < size; i++) {
+        var r = items.add(0x20 + i * PTR).readPointer();
+        if (isObviouslyInvalidPtr(r)) continue;
+        var key = r.add(0x30).readS32();
+        var amount = r.add(0x4c).readS32();
+        if (key <= 0 || amount <= 0) continue;
+        recipes.push({
+            key: key,
+            tier: r.add(0x34).readS32(),
+            minMatTier: r.add(0x38).readS32(),
+            minResLv: r.add(0x3c).readS32(),
+            maxResLv: r.add(0x40).readS32(),
+            synType: r.add(0x44).readS32(),
+            grade: r.add(0x48).readS32(),
+            amount: amount,
+            minAvgLv: r.add(0x50).readS32()
+        });
+    }
+    if (recipes.length > 0) g_synthesis143RecipesCache = recipes;
+    return recipes;
+}
+
+function resolveSynthesisBridge143() {
+    if (g_synthesis143Bridge !== undefined) return g_synthesis143Bridge;
+    try {
+        function resolveM(ns, cls, name, rva, argc) {
+            return resolveCubeBridgeMethod({
+                namespace: ns, className: cls, methodName: name,
+                rva: rva, argCount: argc
+            });
+        }
+        var owt = resolveM('TaskbarHero', 'SteamInventoryAdapter', 'owt', 0xA395C0, 5);
+        var oxe = resolveM('TaskbarHero', 'SteamInventoryAdapter', 'oxe', 0xA3AB10, 5);
+        var exchInit = resolveM('TaskbarHero', 'InventoryExchangeResult', 'Initialize', 0xA268B0, 1);
+        var exchSuccess = resolveM('TaskbarHero', 'InventoryExchangeResult', 'get_IsSuccess', 0x9F4780, 0);
+        var exchInfo = classInfo('TaskbarHero', 'InventoryExchangeResult');
+        var itemDataInfo = classInfo('TaskbarHero', 'InventoryItemData');
+        var ingredientInfo = classInfo('TaskbarHero', 'ExchangeIngredient');
+        var listType = il2cpp.methodGetParam(owt.mi, 1);
+        var listClass = api('il2cpp_type_get_class_or_element_class', 'pointer', ['pointer'])(listType);
+        var listAdd = !isBadPtr(listClass) ? il2cpp.classGetMethod(listClass, Memory.allocUtf8String('Add'), 1) : ptr(0);
+        if (isBadPtr(owt.ptr) || isBadPtr(oxe.ptr) || isBadPtr(exchInit.ptr) ||
+                isBadPtr(listClass) || isBadPtr(listAdd) || isBadPtr(ingredientInfo.klass)) {
+            g_synthesis143Bridge = null;
+            return null;
+        }
+        var bridge = {
+            ready: true,
+            headlessDirect: true,
+            owtMi: owt.mi,
+            owtPtr: owt.ptr,
+            owtFn: new NativeFunction(owt.ptr, 'void', ['int32', 'pointer', 'pointer', 'int32', 'pointer', 'pointer']),
+            oxeMi: oxe.mi,
+            oxePtr: oxe.ptr,
+            oxeFn: new NativeFunction(oxe.ptr, 'uint8', ['pointer', 'int32', 'int32', 'pointer', 'pointer', 'pointer']),
+            exchInitPtr: exchInit.ptr,
+            exchSuccessFn: new NativeFunction(exchSuccess.ptr, 'bool', ['pointer']),
+            exchFields: exchInfo.fields || {},
+            itemDataFields: itemDataInfo.fields || {},
+            ingredientInfo: ingredientInfo,
+            listClass: listClass,
+            listAdd: listAdd,
+            objectNew: api('il2cpp_object_new', 'pointer', ['pointer']),
+            objectInit: api('il2cpp_runtime_object_init', 'void', ['pointer']),
+            runtimeInvoke: api('il2cpp_runtime_invoke', 'pointer', ['pointer', 'pointer', 'pointer', 'pointer']),
+            gchandleNew: api('il2cpp_gchandle_new', 'uint32', ['pointer', 'uint8']),
+            gchandleFree: api('il2cpp_gchandle_free', 'void', ['uint32']),
+            stringNew: api('il2cpp_string_new', 'pointer', ['pointer'])
+        };
+        g_synthesis143Listeners.push(Interceptor.attach(bridge.exchInitPtr, {
+            onEnter: function (args) { this.result = args[0]; },
+            onLeave: function () {
+                var result = this.result;
+                if (!g_synthesis143Pending || g_synthesis143Pending.response || isBadPtr(result)) return;
+                try {
+                    if (cstr(il2cpp.classGetName(il2cpp.objectGetClass(result))) !== 'InventoryExchangeResult') return;
+                    var f = bridge.exchFields;
+                    var idf = bridge.itemDataFields;
+                    var success = !!bridge.exchSuccessFn(result);
+                    var removed = f.removed != null
+                        ? corrosionArrayObjects(result.add(f.removed).readPointer()).map(il2cppString).filter(Boolean)
+                        : [];
+                    var counts = {};
+                    if (f.counts != null) {
+                        corrosionArrayObjects(result.add(f.counts).readPointer()).forEach(function (it) {
+                            if (isBadPtr(it)) return;
+                            var k = idf.itemKey != null ? il2cppString(it.add(idf.itemKey).readPointer()) : '';
+                            if (k) counts[k] = idf.count != null ? it.add(idf.count).readS32() : 0;
+                        });
+                    }
+                    var added = [];
+                    if (f.added != null) {
+                        corrosionArrayObjects(result.add(f.added).readPointer()).forEach(function (it) {
+                            if (isBadPtr(it)) return;
+                            added.push({
+                                uid: idf.itemKey != null ? il2cppString(it.add(idf.itemKey).readPointer()) : '',
+                                itemId: idf.itemId != null ? it.add(idf.itemId).readS32() : 0,
+                                count: idf.count != null ? it.add(idf.count).readS32() : 1
+                            });
+                        });
+                    }
+                    var invalidUniqueIds = [];
+                    if (f.invalidUniqueId != null) {
+                        var invArr = result.add(f.invalidUniqueId).readPointer();
+                        if (!isObviouslyInvalidPtr(invArr)) {
+                            var invLen = Math.min(invArr.add(0x18).readU32() | 0, 128);
+                            for (var ii = 0; ii < invLen; ii++) {
+                                invalidUniqueIds.push(readU64Text(invArr.add(0x20 + ii * 8)));
+                            }
+                        }
+                    }
+                    var errText = f.o_error != null ? obscuredString143(result.add(f.o_error).readPointer()) : '';
+                    var uidSet = g_synthesis143Pending.uidSet || {};
+                    var matchedUid = removed.some(function (u) { return uidSet[u] === true; }) ||
+                        Object.keys(counts).some(function (u) { return uidSet[u] === true; }) ||
+                        invalidUniqueIds.some(function (u) { return uidSet[u] === true; });
+                    if (success && !matchedUid) return;
+                    if (!success && !matchedUid) {
+                        // Only match an unattributed error if no box/tradeship exchange is running concurrently
+                        if (!errText || g_boxOpenInFlight || g_tradeShipPending || (Date.now() - g_synthesis143Pending.at > 15000)) {
+                            return;
+                        }
+                    }
+                    var gcHandle = bridge.gchandleNew(result, 0);
+                    g_synthesis143Pending.gcHandle = gcHandle;
+                    g_synthesis143Pending.response = {
+                        success: success,
+                        resultPtr: result,
+                        removed: removed,
+                        counts: counts,
+                        added: added,
+                        invalidUniqueIds: invalidUniqueIds,
+                        error: errText || ''
+                    };
+                    queueSynthesis143Finish();
+                } catch (hookErr) {
+                    log('1.4.3 自动合成回包读取异常：' + chineseError(hookErr));
+                }
+            }
+        }));
+        g_synthesis143Bridge = bridge;
+        return bridge;
+    } catch (e) {
+        g_synthesis143Bridge = null;
+        return null;
+    }
+}
+
+function queueSynthesis143Finish() {
+    if (!g_synthesis143Pending || !g_synthesis143Pending.response || g_synthesis143FinishQueued) return;
+    if (!ensureUpdateHook()) return;
+    g_synthesis143FinishQueued = true;
+    g_queue.unshift({ action: 'synthesis143Finish', at: Date.now() });
+}
+
+function maintainSynthesis143Pending() {
+    queueSynthesis143Finish();
+    if (g_synthesis143Pending && !g_synthesis143Pending.response &&
+            Date.now() - g_synthesis143Pending.at > 30000) {
+        var timedOutBatch = g_synthesis143Pending.batch;
+        if (g_synthesis143Pending.gcHandle) {
+            try { api('il2cpp_gchandle_free', 'void', ['uint32'])(g_synthesis143Pending.gcHandle); } catch (ge) {}
+        }
+        g_synthesis143Pending = null;
+        g_synthesis143InFlight = false;
+        g_synthesis143CooldownUntil = Date.now() + 10000;
+        g_lastResult = '自动合成等待服务器结算超时（' + (timedOutBatch ? timedOutBatch.label : '未知') + '），10 秒后重试';
+        log(g_lastResult + '。');
+    }
+}
+
+function synthesis143CandidateEligible(row) {
+    if (!row || !row.runtimeInfo || !row.placed || row.locked || row.equipped ||
+            row.serverPending || row.deletedInServer || row.temporaryBlocked) return false;
+    var uid = String(row.uid || '');
+    if (!uid || uid === '0') return false;
+    if (g_synthesisIgnoreItemIdSet[String(row.itemKey)] === true) return false;
+    if (g_tradeShipQueuedUids[uid] === true) return false;
+    if (recentlyConsumedUid(uid)) return false;
+    var rejUntil = g_synthesis143RejectedUids[uid] || 0;
+    if (rejUntil > Date.now()) return false;
+    if (g_autoCorrosionEnabled && corrosionCandidate(row)) return false;
+    var grade = Number(row.gradeValue);
+    if (!isFinite(grade) || Math.floor(grade) !== grade || grade < 0 || grade > 8) return false;
+    var synType = Number(row.synthesisType);
+    if ([0, 1, 2, 4, 5].indexOf(synType) < 0) return false;
+    if (g_synthesisMatrix && g_synthesisMatrix.enabled === true) {
+        if (!synthesisMatrixMatchesRow(row)) return false;
+    } else {
+        var cat = corrosionCategoryForRow(row);
+        if (!cat || (g_categories && g_categories[cat] === false)) return false;
+        if (g_maxGrades && g_maxGrades[cat] != null && grade > Number(g_maxGrades[cat])) return false;
+    }
+    return (row.sources || []).some(function (s) {
+        return s.source === '背包' || (g_synthesisIncludeStash && (s.source === '仓库' || s.source === '材料仓库'));
+    });
+}
+
+function pickSynthesisBatch143(rows) {
+    var recipes = loadSynthesisRecipes143();
+    if (!recipes.length) return null;
+    var synTypeLabels = { 0: '装备', 1: '饰品', 2: '材料', 4: '圣物箱', 5: '圣物' };
+    var synTypeToCat = { 0: 'equipment', 1: 'accessory', 2: 'material', 4: 'relic', 5: 'relic' };
+    var useMatrix = !!(g_synthesisMatrix && g_synthesisMatrix.enabled === true);
+
+    var byKey = {};
+    (rows || []).forEach(function (row) {
+        if (!synthesis143CandidateEligible(row)) return;
+        var st = Number(row.synthesisType);
+        var gr = Number(row.gradeValue);
+        var cat = synTypeToCat[st];
+        var allowedSources = (row.sources || []).filter(function (s) {
+            return s.source === '背包' || (g_synthesisIncludeStash && (s.source === '仓库' || s.source === '材料仓库'));
+        });
+        var qty = Math.max(0, Number(
+            allowedSources.reduce(function (acc, s) { return acc + Number(s.quantity || 1); }, 0)
+        ) || 0);
+        if (qty <= 0) return;
+        var inBag = (row.sources || []).some(function (s) { return s.source === '背包'; }) ? 1 : 0;
+        var itemTier = synthesisItemTierForRow(row, cat);
+        var lv = Number(row.level || 0);
+        var k = st + ':' + gr;
+        if (!byKey[k]) byKey[k] = { synType: st, grade: gr, cat: cat, units: [] };
+        for (var q = 0; q < Math.min(qty, 64); q++) {
+            byKey[k].units.push({
+                uid: String(row.uid),
+                row: row,
+                level: lv,
+                tier: itemTier,
+                inBag: inBag
+            });
+        }
+    });
+
+    // Process lowest grade first (matches game's "优先低品级、高等级" rule)
+    var bucketKeys = Object.keys(byKey).sort(function (a, b) {
+        var ba = byKey[a], bb = byKey[b];
+        return ba.grade - bb.grade || ba.synType - bb.synType;
+    });
+
+    for (var bi = 0; bi < bucketKeys.length; bi++) {
+        var bucket = byKey[bucketKeys[bi]];
+        var st = bucket.synType;
+        var gr = bucket.grade;
+        var cat = bucket.cat;
+        var matchingRecipes = recipes.filter(function (r) {
+            if (r.synType !== st || r.grade !== gr) return false;
+            if (useMatrix && (st === 0 || st === 1)) {
+                var rIdx = (r.tier | 0) - 1;
+                var catRows = g_synthesisMatrix[cat];
+                if (!Array.isArray(catRows) || rIdx < 0 || rIdx >= catRows.length) return false;
+                if (((catRows[rIdx] | 0) & (1 << gr)) === 0) return false;
+            }
+            return true;
+        });
+        if (!matchingRecipes.length) continue;
+
+        // Sort units: highest level first, backpack first, deterministic UID order
+        var allUnits = bucket.units.slice().sort(function (a, b) {
+            return b.level - a.level || b.tier - a.tier || b.inBag - a.inBag || a.uid.localeCompare(b.uid);
+        });
+        var pools = [];
+        if (g_sameLevelSynthesis && (st === 0 || st === 1 || st === 2)) {
+            var lvMap = {};
+            allUnits.forEach(function (u) {
+                var lk = String(u.level);
+                if (!lvMap[lk]) lvMap[lk] = [];
+                lvMap[lk].push(u);
+            });
+            Object.keys(lvMap).map(Number).sort(function (a, b) { return b - a; }).forEach(function (lv) {
+                pools.push(lvMap[String(lv)]);
+            });
+        } else {
+            pools.push(allUnits);
+        }
+
+        // Prefer highest-tier, highest-minAvgLv valid recipe
+        matchingRecipes.sort(function (a, b) {
+            return b.tier - a.tier || b.minAvgLv - a.minAvgLv || b.key - a.key;
+        });
+
+        for (var pi = 0; pi < pools.length; pi++) {
+            var pool = pools[pi];
+            if (pool.length < 9) continue;
+            for (var ri = 0; ri < matchingRecipes.length; ri++) {
+                var rec = matchingRecipes[ri];
+                var need = rec.amount | 0;
+                if (need <= 0 || pool.length < need) continue;
+                var eligible = pool.filter(function (u) {
+                    if (st === 0 || st === 1) {
+                        return u.tier >= rec.minMatTier && u.tier <= rec.tier;
+                    }
+                    if (st === 2) {
+                        return u.level <= 0 || (u.level <= rec.maxResLv && u.tier >= rec.minMatTier);
+                    }
+                    return true;
+                });
+                if (eligible.length < need) continue;
+                var chosen = eligible.slice(0, need);
+                var sumLv = chosen.reduce(function (s, u) { return s + u.level; }, 0);
+                var avgLv = sumLv / need;
+                if (rec.minAvgLv > 0 && avgLv < rec.minAvgLv) continue;
+
+                // Aggregate chosen units into ExchangeIngredient entries by UID
+                var byUid = {};
+                var ingredients = [];
+                chosen.forEach(function (u) {
+                    if (!byUid[u.uid]) {
+                        byUid[u.uid] = { uid: u.uid, qty: 0, row: u.row };
+                        ingredients.push(byUid[u.uid]);
+                    }
+                    byUid[u.uid].qty++;
+                });
+                var label = (synTypeLabels[st] || '物品') + '·' + gradeZh(gr);
+                return {
+                    synType: st,
+                    categoryKey: cat,
+                    grade: gr,
+                    label: label,
+                    recipe: rec,
+                    avgLevel: Math.round(avgLv * 10) / 10,
+                    totalUnits: need,
+                    ingredients: ingredients
+                };
+            }
+        }
+    }
+    return null;
+}
+
+function runAutoSynthesis143Pass(rows) {
+    maintainSynthesis143Pending();
+    if (!g_synthesisEnabled) return '合成开关已关闭';
+    if (g_maxRuns > 0 && g_runCount >= g_maxRuns) return '已达到单次最大合成次数上限';
+    var now = Date.now();
+    if (g_synthesis143Pending || g_synthesis143FinishQueued) {
+        return '等待本轮 1.4.3 自动合成结算';
+    }
+    if (g_synthesis143Queued || now < g_synthesis143CooldownUntil) return '自动合成等待冷却';
+    if (g_corrosionQueued || g_corrosionPending || g_corrosionFinishQueued || g_corrosionBatchActive) {
+        return '等待自动腐蚀优先完成';
+    }
+    if (g_depositQueued || g_depositPending || g_fullBackpackDepositActive ||
+            g_boxOpenDispatching || g_bossStageQueued ||
+            g_tradeShipQueued || g_tradeShipPending || g_queue.length || sharedGameActionWaiting()) {
+        return '等待其他后台任务完成';
+    }
+    var bridge = resolveSynthesisBridge143();
+    if (!bridge || !bridge.ready) return '1.4.3 合成接口未就绪';
+    var useMatrix = !!(g_synthesisMatrix && g_synthesisMatrix.enabled === true);
+    if (useMatrix && matrixEnabledCategories(g_synthesisMatrix).length === 0) {
+        g_lastResult = '合成矩阵未勾选任何格子';
+        return g_lastResult;
+    }
+    var scanRows = g_lastPlacedRows && g_lastPlacedRows.length ? g_lastPlacedRows : (rows || []);
+    var preview = pickSynthesisBatch143(scanRows);
+    if (!preview) {
+        g_lastResult = '暂无满足条件的 9 件可合成组合';
+        return g_lastResult;
+    }
+    if (!ensureUpdateHook()) return '主线程队列未就绪';
+    g_synthesis143Queued = true;
+    g_queue.push({ action: 'synthesis143Pass', at: now });
+    return '已排队执行 1.4.3 后台自动合成：' + preview.label;
+}
+
+function processSynthesis143Pass(item) {
+    g_synthesis143Queued = false;
+    if (!g_running || !g_synthesisEnabled || g_synthesis143Pending) return;
+    if (g_corrosionQueued || g_corrosionPending || g_corrosionFinishQueued || g_corrosionBatchActive) return;
+    var bridge = resolveSynthesisBridge143();
+    if (!bridge || !bridge.ready) return;
+    scanInventory();
+    var batch = pickSynthesisBatch143(g_lastPlacedRows || []);
+    if (!batch || !batch.ingredients.length) {
+        g_synthesis143CooldownUntil = Date.now() + 4000;
+        g_lastResult = '暂无满足条件的 9 件可合成组合';
+        return;
+    }
+    var listObj = bridge.objectNew(bridge.listClass);
+    if (isBadPtr(listObj)) throw new Error('无法创建合成材料列表 List<ExchangeIngredient>');
+    bridge.objectInit(listObj);
+    var argsBuf = Memory.alloc(PTR);
+    var invokeExc = Memory.alloc(PTR);
+    var uidSet = {};
+    var addedUnits = 0;
+    for (var i = 0; i < batch.ingredients.length; i++) {
+        var entry = batch.ingredients[i];
+        var ing = bridge.objectNew(bridge.ingredientInfo.klass);
+        if (isBadPtr(ing)) throw new Error('无法创建 ExchangeIngredient 对象');
+        bridge.objectInit(ing);
+        var uidBig = BigInt(entry.uid);
+        ing.add(bridge.ingredientInfo.fields.UniqueId).writeU32(Number(uidBig & BigInt(0xffffffff)));
+        ing.add(bridge.ingredientInfo.fields.UniqueId + 4).writeU32(Number((uidBig >> BigInt(32)) & BigInt(0xffffffff)));
+        ing.add(bridge.ingredientInfo.fields.Quantity).writeU32(entry.qty | 0);
+        argsBuf.writePointer(ing);
+        invokeExc.writePointer(ptr(0));
+        bridge.runtimeInvoke(bridge.listAdd, listObj, argsBuf, invokeExc);
+        if (!invokeExc.readPointer().isNull()) throw new Error('List<ExchangeIngredient>.Add 调用失败');
+        uidSet[entry.uid] = true;
+        addedUnits += entry.qty | 0;
+    }
+    if (addedUnits !== (batch.recipe.amount | 0)) {
+        throw new Error('合成材料数量核验不一致：' + addedUnits + '/' + batch.recipe.amount);
+    }
+    g_synthesis143InFlight = true;
+    g_synthesis143InFlightAt = Date.now();
+    g_synthesis143Pending = {
+        eventId: String(Process.id) + '-synth143-' + Date.now(),
+        batch: batch,
+        uidSet: uidSet,
+        at: Date.now(),
+        gcHandle: 0,
+        response: null
+    };
+    g_lastResult = '已提交后台自动合成：' + batch.label + ' ×' + addedUnits +
+        '（配方 #' + batch.recipe.key + '，均级 ' + batch.avgLevel + '），等待结算';
+    log(g_lastResult + '。');
+    // Direct UI-free server call: SteamInventoryAdapter.owt(recipeKey, ingredients, null, EFunctionSource.Synthesis=2, null)
+    bridge.owtFn(batch.recipe.key | 0, listObj, ptr(0), 2, ptr(0), bridge.owtMi);
+}
+
+function finishSynthesis143Batch(item) {
+    g_synthesis143FinishQueued = false;
+    var pending = g_synthesis143Pending;
+    if (!pending || !pending.response) return;
+    var bridge = resolveSynthesisBridge143();
+    var resp = pending.response;
+    var batch = pending.batch;
+    try {
+        if (!resp.success) {
+            var until = Date.now() + 60000;
+            (resp.invalidUniqueIds || []).forEach(function (u) {
+                if (u && u !== '0') g_synthesis143RejectedUids[String(u)] = until;
+            });
+            g_synthesis143CooldownUntil = Date.now() + 8000;
+            g_lastResult = '自动合成未通过服务器校验：' + (resp.error || '未知原因') + '（配方 #' + batch.recipe.key + '）';
+            log(g_lastResult + '。');
+            return;
+        }
+        // 1. Place server-produced item into local backpack & PlayerSaveData via native SteamInventoryAdapter.oxe -> xf.lou
+        var outGrade = Math.min(9, batch.grade + 1);
+        if (resp.added && resp.added.length && resp.added[0].itemId > 0) {
+            var outMeta = lookupItemMeta143(resp.added[0].itemId);
+            if (outMeta && isFinite(outMeta.grade)) outGrade = outMeta.grade | 0;
+        }
+        var addResBuf = Memory.alloc(32);
+        addResBuf.writeByteArray(new Array(32).fill(0));
+        var tagStr = bridge.stringNew(Memory.allocUtf8String('AutoSynthesis'));
+        var placedOk = false;
+        try {
+            placedOk = !!bridge.oxeFn(resp.resultPtr, outGrade | 0, 1 /* ERecipeType.SYNTHESIS */, addResBuf, tagStr, bridge.oxeMi);
+        } catch (oxeErr) {
+            log('自动合成产出入包调用异常：' + chineseError(oxeErr));
+        }
+
+        // 2. Prune consumed items from PlayerSaveData so bag/stash never shows red-X ghosts
+        var removedUids = (resp.removed || []).slice();
+        Object.keys(resp.counts || {}).forEach(function (uid) {
+            if ((resp.counts[uid] | 0) <= 0 && removedUids.indexOf(uid) < 0) removedUids.push(uid);
+        });
+        batch.ingredients.forEach(function (ing) {
+            var beforeQty = Math.max(1, Number(ing.row && ing.row.totalQuantity || ing.qty) || 1);
+            g_recentlyConsumedUids[ing.uid] = {
+                batchKey: pending.eventId,
+                quantityBefore: beforeQty,
+                quantityConsumed: ing.qty,
+                at: Date.now()
+            };
+            if (ing.qty >= beforeQty && removedUids.indexOf(ing.uid) < 0 &&
+                    !(resp.counts && (resp.counts[ing.uid] | 0) > 0)) {
+                removedUids.push(ing.uid);
+            }
+        });
+        var droppedLocal = 0;
+        try { droppedLocal = localSaveDropItems(removedUids, '自动合成结算'); } catch (dropErr) {}
+        try { localSaveUpdateItemQuantities(resp.counts || {}); } catch (updErr) {}
+
+        var producedDesc = (resp.added || []).map(function (a) {
+            var m = a.itemId > 0 ? lookupItemMeta143(a.itemId) : null;
+            var gLabel = m ? gradeZh(m.grade) : gradeZh(outGrade);
+            var lvPart = m && m.level > 0 ? (' Lv.' + m.level) : '';
+            return gLabel + lvPart + ' #' + a.itemId;
+        });
+        g_runCount++;
+        g_synthesis143CooldownUntil = Date.now() + 4500;
+        g_lastResult = '合成完成：' + batch.label + '×' + batch.totalUnits + ' → 产出 ' +
+            (producedDesc.length ? producedDesc.join('、') : (gradeZh(outGrade) + ' 1 件')) +
+            (placedOk ? '（已自动入包）' : '（已同步服务器库存）');
+        log(g_lastResult + (droppedLocal > 0 ? ('，并清理 ' + droppedLocal + ' 条已消耗记录。') : '。'));
+        emit('auto_synthesis_result', {
+            success: true,
+            mode: '1.4.3-direct',
+            recipeKey: batch.recipe.key,
+            label: batch.label,
+            consumed: batch.totalUnits,
+            produced: resp.added || [],
+            placedOk: placedOk
+        });
+    } finally {
+        if (pending.gcHandle) {
+            try { bridge.gchandleFree(pending.gcHandle); } catch (fe) {}
+        }
+        g_synthesis143Pending = null;
+        g_synthesis143InFlight = false;
+        g_synthesis143InFlightAt = 0;
+        if (g_running) scheduleNext(300);
+    }
+}
+
 function corrosionRuleSummary() {
-    var names = {equipment: '装备', accessory: '首饰', material: '材料', relic: '圣物'};
+    var names = {equipment: '装备', accessory: '饰品', material: '材料', relic: '圣物'};
     var parts = [];
+    if (g_corrosionMatrix && g_corrosionMatrix.enabled === true) {
+        ['equipment', 'accessory', 'material', 'relic'].forEach(function (key) {
+            var cells = matrixCategoryEnabledCount(g_corrosionMatrix, key);
+            if (cells > 0) parts.push(names[key] + '(' + cells + '格)');
+        });
+        var matSummary = parts.length ? ('矩阵选品[' + parts.join('、') + ']') : '矩阵未勾选任何格子';
+        if (g_corrosionMatrix.excludeUniqueGear) matSummary += '·排除独特';
+        return matSummary + '，' + (g_corrosionIncludeStash ? '背包和仓库' : '仅背包') +
+            '，间隔' + Math.max(1, Math.round(g_corrosionMinimumIntervalMs / 60000)) + '分钟' +
+            '，污染阈值' + g_corrosionPollutionThreshold +
+            '，仓库占用≥' + g_corrosionWarehouseThresholdPercent + '%';
+    }
     ['equipment', 'accessory', 'material', 'relic'].forEach(function (key) {
         var rule = g_corrosionCategoryRules[key];
         if (!rule || rule.enabled !== true) return;
@@ -15839,14 +17004,24 @@ function corrosionCandidate(row, includeRetryableRejections) {
     if (!row || !row.runtimeInfo || !row.placed || row.equipped ||
             row.serverPending || row.deletedInServer || row.temporaryBlocked) return false;
     var corrosionCategory = corrosionCategoryForRow(row);
-    var categoryRule = g_corrosionCategoryRules[corrosionCategory];
-    if (!corrosionCategory || !categoryRule || categoryRule.enabled !== true) return false;
+    if (!corrosionCategory) return false;
     if (g_corrosionProtectedCategories[corrosionCategory] === true ||
             g_corrosionProtectedGrades[String(row.gradeValue)] === true ||
             g_corrosionProtectedGrades[String(row.gradeKey || '').toLowerCase()] === true) return false;
     if (row.gradeValue == null) return false;
     var grade = Number(row.gradeValue);
-    if (!isFinite(grade) || Math.floor(grade) !== grade || grade < 0 || grade > categoryRule.maxGrade) return false;
+    if (!isFinite(grade) || Math.floor(grade) !== grade || grade < 0 || grade > 9) return false;
+    if (g_corrosionMatrix && g_corrosionMatrix.enabled === true) {
+        if (g_corrosionMatrix.excludeUniqueGear && row.isUnique === true) return false;
+        var rowIdx = corrosionMatrixRowFor(row, corrosionCategory);
+        var catRows = g_corrosionMatrix[corrosionCategory];
+        if (rowIdx < 0 || !Array.isArray(catRows) || rowIdx >= catRows.length) return false;
+        if (((catRows[rowIdx] | 0) & (1 << grade)) === 0) return false;
+    } else {
+        var categoryRule = g_corrosionCategoryRules[corrosionCategory];
+        if (!categoryRule || categoryRule.enabled !== true) return false;
+        if (grade > categoryRule.maxGrade) return false;
+    }
     if (g_corrosionProtectPriceCny > 0) {
         var cachedPrice = g_marketPriceItems[String(row.itemKey)] || null;
         var cachedPriceValue = cachedPrice ? Number(cachedPrice.priceCny) : NaN;
@@ -16384,7 +17559,7 @@ function runAutoCorrosionPass(rows) {
     rows = g_lastPlacedRows && g_lastPlacedRows.length ? g_lastPlacedRows : (rows || []);
     if (!g_corrosionBatchActive && !corrosionThresholdAllows(rows || [])) return true;
     var candidates = (rows || []).filter(function (row) { return corrosionCandidate(row); }).sort(function (a,b) {
-        return a.gradeValue - b.gradeValue || String(a.uid).localeCompare(String(b.uid));
+        return a.gradeValue - b.gradeValue || (Number(b.level || 0) - Number(a.level || 0)) || String(a.uid).localeCompare(String(b.uid));
     });
     if (!candidates.length) {
         var waitingForRetry = (rows || []).some(function (row) {
@@ -16397,8 +17572,13 @@ function runAutoCorrosionPass(rows) {
             var skipDiagnosis = describeCorrosionNoCandidates(rows || []);
             g_corrosionLastResult = skipDiagnosis.message;
             var skipNow = Date.now();
-            if (skipDiagnosis.key !== g_corrosionLastSkipKey ||
-                    skipNow - g_corrosionLastSkipLogAt >= 300000) {
+            // Only emit visible skip logs for actionable configuration issues
+            // (0 categories enabled, relic protect conflict, stash excluded,
+            // missing price cache), throttled to once per 15 minutes. Normal
+            // idle "no matching items right now" must not spam the log.
+            if (skipDiagnosis.actionable &&
+                    (skipDiagnosis.key !== g_corrosionLastSkipKey ||
+                        skipNow - g_corrosionLastSkipLogAt >= 900000)) {
                 g_corrosionLastSkipKey = skipDiagnosis.key;
                 g_corrosionLastSkipLogAt = skipNow;
                 corrosionLog(skipDiagnosis.message);
@@ -16406,7 +17586,6 @@ function runAutoCorrosionPass(rows) {
         }
         return !waitingForRetry;
     }
-    g_corrosionLastSkipKey = '';
     if (!ensureUpdateHook()) throw new Error('无法挂载游戏主线程腐蚀队列');
     g_corrosionQueued = true;
     g_queue.push({action:'corrosionBatch', items:candidates.slice(0,9),
@@ -16416,19 +17595,24 @@ function runAutoCorrosionPass(rows) {
 
 function describeCorrosionNoCandidates(rows) {
     var triggerReason = (g_corrosionThresholdState && g_corrosionThresholdState.reason) || '触发条件';
-    var enabledCats = ['equipment', 'material', 'relic', 'accessory'].filter(function (k) {
-        return g_corrosionCategoryRules[k] && g_corrosionCategoryRules[k].enabled === true;
-    });
+    var useMatrix = !!(g_corrosionMatrix && g_corrosionMatrix.enabled === true);
+    var enabledCats = useMatrix
+        ? matrixEnabledCategories(g_corrosionMatrix)
+        : ['equipment', 'material', 'relic', 'accessory'].filter(function (k) {
+            return g_corrosionCategoryRules[k] && g_corrosionCategoryRules[k].enabled === true;
+        });
     if (!enabledCats.length) {
         return {
             key: 'no-category-enabled',
+            actionable: true,
             message: '本轮腐蚀跳过：已达到条件（' + triggerReason +
-                '），但「分类别品级规则」尚未启用任何类别；请在自动腐蚀页开启至少一个类别（如装备/材料/首饰）。'
+                '），但腐蚀选品矩阵尚未勾选任何格子；请在自动腐蚀页勾选需要腐蚀的等级与品级。'
         };
     }
     if (enabledCats.length === 1 && enabledCats[0] === 'relic' && g_corrosionProtectRelics) {
         return {
             key: 'relic-protected-conflict',
+            actionable: true,
             message: '本轮腐蚀跳过：已达到条件（' + triggerReason +
                 '），当前仅启用了「圣物」类别，但「保护圣物」开关处于开启状态会优先跳过所有圣物。'
         };
@@ -16441,10 +17625,22 @@ function describeCorrosionNoCandidates(rows) {
         if (!row || !row.runtimeInfo || !row.placed || row.equipped ||
                 row.serverPending || row.deletedInServer || row.temporaryBlocked) return;
         var cat = corrosionCategoryForRow(row);
-        var rule = g_corrosionCategoryRules[cat];
-        if (!cat || !rule || rule.enabled !== true) return;
+        if (!cat) return;
         var grade = Number(row.gradeValue);
-        if (!isFinite(grade) || grade > rule.maxGrade) { gradeTooHigh++; return; }
+        if (!isFinite(grade) || grade < 0 || grade > 9) { gradeTooHigh++; return; }
+        if (useMatrix) {
+            if (g_corrosionMatrix.excludeUniqueGear && row.isUnique === true) { protectedCount++; return; }
+            var rIdx = corrosionMatrixRowFor(row, cat);
+            var cRows = g_corrosionMatrix[cat];
+            if (rIdx < 0 || !Array.isArray(cRows) || rIdx >= cRows.length || (((cRows[rIdx] | 0) & (1 << grade)) === 0)) {
+                gradeTooHigh++;
+                return;
+            }
+        } else {
+            var rule = g_corrosionCategoryRules[cat];
+            if (!rule || rule.enabled !== true) return;
+            if (grade > rule.maxGrade) { gradeTooHigh++; return; }
+        }
         if (corrosionProtectedItemKey(row.itemKey, row.gradeValue) ||
                 g_synthesisIgnoreItemIds.indexOf(Number(row.itemKey)) >= 0) { protectedCount++; return; }
         if (g_corrosionProtectPriceCny > 0) {
@@ -16466,7 +17662,8 @@ function describeCorrosionNoCandidates(rows) {
     });
     if (!g_corrosionIncludeStash && stashOnlyMatches > 0) {
         return {
-            key: 'stash-excluded:' + (stashOnlyMatches > 0 ? 1 : 0),
+            key: 'stash-excluded',
+            actionable: true,
             message: '本轮腐蚀跳过：已达到条件（' + triggerReason +
                 '），但当前仅扫描背包且背包无可腐蚀物品；仓库中存在 ' + stashOnlyMatches +
                 ' 件符合规则的物品，如需腐蚀仓库物品请开启「仓库物品参与腐蚀」。'
@@ -16475,6 +17672,7 @@ function describeCorrosionNoCandidates(rows) {
     if (g_corrosionProtectPriceCny > 0 && priceUnresolved > 0) {
         return {
             key: 'price-cache-missing',
+            actionable: true,
             message: '本轮腐蚀跳过：已达到条件（' + triggerReason +
                 '），但有 ' + priceUnresolved +
                 ' 件物品因未命中有效报价缓存而被价格保护跳过；请在仓库页刷新报价或将保护价格设为 0。'
@@ -16482,6 +17680,7 @@ function describeCorrosionNoCandidates(rows) {
     }
     return {
         key: 'no-matching-items:' + (g_corrosionIncludeStash ? 'all' : 'bag'),
+        actionable: false,
         message: '本轮腐蚀跳过：已达到条件（' + triggerReason +
             '），但' + (g_corrosionIncludeStash ? '背包与仓库' : '背包') +
             '内暂无符合品级上限与保护规则的物品（超出上限 ' + gradeTooHigh +
@@ -16568,6 +17767,14 @@ rpc.exports = {
         requireCurrentGameBuild();
         g_gameDropPreviewEnabled = !!enabled;
         return g_gameDropPreviewEnabled ? installGameDropPreviewSpawnHooks() : true;
+    },
+    readcubefillfilters: function () {
+        try { return JSON.stringify(readCubeFillFilters143()); }
+        catch (e) { return JSON.stringify({ ok: false, error: chineseError(e) }); }
+    },
+    synccubefillfilters: function (payloadJson) {
+        try { return JSON.stringify(syncCubeFillFilters143(payloadJson)); }
+        catch (e) { return JSON.stringify({ ok: false, error: chineseError(e) }); }
     },
     getcurrentstage: function () {
         return JSON.stringify(currentAutoBossStage());
@@ -17289,6 +18496,7 @@ rpc.exports = {
             categories: g_categories,
             maxGrades: g_maxGrades,
             sameLevelSynthesis: g_sameLevelSynthesis,
+            synthesisIncludeStash: g_synthesisIncludeStash,
             direct: Object.keys(DIRECT).reduce(function (acc, k) {
                 acc[k] = {
                     rva: '0x' + DIRECT[k].rva.toString(16),

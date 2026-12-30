@@ -8,6 +8,7 @@ import {
   ScrollText,
   Search,
   TerminalSquare,
+  Trash2,
 } from "lucide-react";
 import { Button, Input } from "@heroui/react";
 import { useApp } from "../app-context";
@@ -25,6 +26,7 @@ import { cn, logTone, splitLogLine } from "../lib/format";
 const FILTERS = [
   { id: "all", label: "全部" },
   { id: "box", label: "自动开箱" },
+  { id: "synthesis", label: "自动合成" },
   { id: "corrosion", label: "自动腐蚀" },
   { id: "warehouse", label: "自动存仓" },
   { id: "error", label: "异常" },
@@ -49,6 +51,7 @@ export function LogsPage() {
       .filter((entry) => {
         if (needle && !entry.line.toLowerCase().includes(needle)) return false;
         if (filter === "box") return entry.line.includes("自动开箱");
+        if (filter === "synthesis") return entry.line.includes("自动合成");
         if (filter === "corrosion") return entry.line.includes("自动腐蚀");
         if (filter === "warehouse") return entry.line.includes("自动存仓");
         if (filter === "error") {
@@ -72,6 +75,15 @@ export function LogsPage() {
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       notify("error", "复制失败", "当前环境不允许访问剪贴板。");
+    }
+  };
+
+  const clearLogs = async () => {
+    const res = await act("logs.clear", {}, { silent: true });
+    if (res.ok) {
+      notify("success", "已清理运行日志", "已清空当前活动记录面板，本地诊断日志文件不受影响。");
+    } else {
+      notify("error", "清理失败", res.error || "请稍后重试。");
     }
   };
 
@@ -161,6 +173,16 @@ export function LogsPage() {
             >
               {copied ? <Check className="!size-3.5" /> : <Copy className="!size-3.5" />}
               {copied ? "已复制" : "复制日志"}
+            </Button>
+            <Button
+              size="sm"
+              variant="tertiary"
+              className="hero-ghost !h-9 !flex-none !rounded-[12px] !px-3 text-[0.66rem] hover:!border-rose-400/35 hover:!text-rose-200"
+              isDisabled={lines.length === 0}
+              onPress={() => void clearLogs()}
+            >
+              <Trash2 className="!size-3.5" />
+              清理记录
             </Button>
           </div>
 

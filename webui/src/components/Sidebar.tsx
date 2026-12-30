@@ -14,6 +14,7 @@ import {
   UsersRound,
   Warehouse,
   X,
+  Zap,
 } from "lucide-react";
 import { useApp } from "../app-context";
 import type { PageKey } from "../types";
@@ -45,6 +46,7 @@ function SidebarPanel({
       badge: state.accounts.length ? String(state.accounts.length) : undefined,
     },
     { key: "boxes", label: "自动开箱", icon: PackageOpen },
+    { key: "synthesis", label: "自动合成", icon: Zap },
     { key: "corrosion", label: "自动腐蚀", icon: FlaskConical },
     { key: "warehouse", label: "仓库", icon: Warehouse },
     { key: "stats", label: "数据统计", icon: ChartNoAxesCombined },
@@ -91,6 +93,9 @@ function SidebarPanel({
               <span className="truncate">{entry.label}</span>
               {entry.key === "boxes" && state.config.autoOpenBoxes && (
                 <StatusDot color="emerald" className="ml-auto" />
+              )}
+              {entry.key === "synthesis" && state.config.mainEnabled && (
+                <StatusDot color="amber" className="ml-auto" />
               )}
               {entry.key === "corrosion" && state.config.autoCorrosion && (
                 <StatusDot color="violet" className="ml-auto" />

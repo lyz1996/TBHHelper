@@ -104,3 +104,27 @@ PE 图标修改应只作用于 bootloader stub，再拼回原归档 overlay，�
 - **材料仓库 DLC 自适应**：通过 `zt.xy.mbw() @0x978db0`（内部检查 `DLCManager.ium(5413620)`）判定账号是否拥有材料仓库 DLC，结合 `zt.xy.mcb(itemKey) @0x979530` 与 `tc.kcz` 预校验，仅在拥有 DLC 且该物品归属材料仓库时以 `ESlotType.MATERIALSTASH (6)`、`TargetIndex = itemKey` 存入材料仓库并按「材料仓库」数量确认；无 DLC 或非材料仓库物品自动回退至普通仓库。
 - **扩展仓库页 DLC 自适应**：`readPlacedUidsBackpackStash()` 读取 `StashSaveData.IsUnLock` 统计真实已解锁容量 `stashCapacity` 与已解锁页数 `stashUnlockedPages`（取代硬编码 7 页 / 343 格）；`firstEmptyStashIndex` 仅从已解锁空位选取并经 `tc.kcz` 校验；`corrosionThresholdStateFor()`、`corrosionThresholdAllows()` 与 `fridaInventoryRowsSnapshot()` 同步改用 `effectiveStashCapacity()`，确保未购买扩展仓库页 DLC 的玩家仓库占用百分比与腐蚀触发准确无误。
 - **1.4.3 魔方合成异常隔离**：1.4.3 重构了 `UI_Cube` 自动填充与魔方入口，`startLoop()` 捕获旧合成桥接异常并优雅跳过，防止误开自动合成时中断开箱/腐蚀/存仓/门票主循环。
+
+## compat12 自动开箱防停滞、存仓协同与日志降噪（v1.4.3.14，2026-12-30）
+
+构建标签 `20261230-build143-compat12`，产物 `dist/TBH助手-1.4.3.14.exe`：
+
+- **修复自动开箱中途停滞**：
+  - `findObjectsOfType(k, includeInactive)` 支持 Unity 两参 `FindObjectsOfType(Type, bool includeInactive)`；`findStageBoxInstances()` 优先使用激活 `StageBox`，在窗口隐藏或宝箱面板收起（`activeInHierarchy=false`）时自动回退读取非激活 `StageBox` 实例并按 `contentType`（普通/首领 vs 副本/裂隙）优先排序（已验证 `StageBox.ykj()` 为纯 `UniTask` 状态机，无需 GameObject 激活即可安全执行）。
+  - `runAutoBoxOpen()` 仅在 `g_boxDetectedAt <= 0` 时记录首次检出时间，不再因刷图期间持续掉落新宝箱导致等待计时器被反复清零而饿死；移除常规 `g_depositQueued` 对开箱的阻塞；背包空间已满暂停开箱时按 5 分钟节流输出可见日志 `开箱失败：背包空间已满，已暂停自动开箱...`。
+- **修复自动存仓抢跑腐蚀与间隔失效**：
+  - `autoDepositCandidate()` 在自动腐蚀开启时自动避让命中 `corrosionCandidate(row)` 的物品，确保待腐蚀物品留在背包先被腐蚀；仅在满包紧急抢救路径中按「非腐蚀优先、腐蚀兜底」排序。
+  - `runAutoDepositPass()` 在腐蚀任务活跃/排队或开箱结算期间让路；批次启动时对候选 UID 建快照（`g_depositBatchUidSet`），本批搬完即进入完整冷却周期，不再被新掉落物品无限续跑。
+  - `startLoop()` 在 `autoDeposit` 持续开启期间修改配置（如调整间隔分钟数）时保留 `g_lastDepositAt`，不再归零触发立即清包；同时不再因无关配置变更推迟 `g_lastBoxPumpAt`。
+- **修复自动存仓被「一键开启」自动打开**：
+  - `ui_replacement.py` `start_automation()` 首次默认配置不再强制开启 `auto_deposit_unsynthable_var`；`save_ui_config_with_feature_rules()` 在任一自动化开关处于开启状态时同步刷新 `lastAutomationSettings`，手动关闭自动存仓后点击「一键开启」不会再将其恢复打开。
+- **消除自动腐蚀正常空闲刷屏**：
+  - `describeCorrosionNoCandidates()` 区分真实配置阻断（`actionable=true`：未启用类别、圣物保护冲突、仅背包但仓库可腐蚀、报价缓存缺失）与正常空闲（`no-matching-items`）；后者不再写入运行日志，前者按 15 分钟节流且不再于每次腐蚀完成后清空节流键。
+- **界面文案澄清**：在「自动开箱与合成」页补充 1.4.3 游戏内置魔方自动合成说明；在「仓库 → 自动存仓」页明确说明间隔执行、自动腐蚀优先与 DLC 仓库自适应规则。
+- **1.4.3 等级 × 品级矩阵选品（腐蚀 & 合成）与双向同步**：
+  - 新增 `lookupItemMeta143(itemKey)`（经 `caq` 单例的 `badi` / `babw` / `back` 读取真实 `ItemInfoData.Level`、`GearInfoData.UniqueModKey` 与 `MaterialInfoData.EMaterialType` 并按 `itemKey` 缓存），补齐 1.4.3 `readRuntimeItemCache143()` 中的物品等级、独特装备标识与材料类型。
+  - `corrosionCandidate()` 与 `runAutoCorrosionPass()` 支持 `corrosionMatrix`（装备/饰品 11 等级段、材料 4 组、圣物 2 组 × 10 档品级 + `excludeUniqueGear`），排序改为「低品级、高等级优先」；并保留旧版 `corrosionCategoryRules` 自动迁移与全部保护清单/价格保护。
+  - 新增 RPC `readcubefillfilters()`（经 `zt.Cube.ldt()` 读取游戏内 `CubeFillFilterSaveData`）与 `synccubefillfilters(payload)`（克隆并经 `zt.Cube.lcm()` 写回游戏魔方自动填充设置）；前端新增 `FilterMatrixCard` 组件接入自动腐蚀页与独立自动合成页，总览四张任务卡片支持点击跳转对应二级页面。
+- **1.4.3 无 UI 全自动脱手合成与权威开箱计数**：
+  - 接入 `zt.Cube.lcw(EItemSynthesisType)`（原生矩阵配组）+ `zt.Cube.leb(sret, sets, 0)`（`RunAutoSynthesisSkipAsync` 无动画批量服务器事务 `SteamInventoryAdapter.owu`）+ `zt.Cube.lec` 被动结算挂钩，在 1.4.3 上实现全程后台脱手自动合成（支持合成忽略清单过滤），严格按「腐蚀 → 合成 → 存仓」优先级执行。
+  - `scanBoxSnapshot143()` 改用游戏原生权威计数器 `xl.luc(EBoxType, EContentType)`，修复 `bbq.ohu()` 残留空首领宝箱阻塞开箱、`box-detected` 漏置 `g_boxSweepActive=true` 导致误睡 60s 与启动首扫延迟；补齐 `currentPlacementSources()` 对 `materialStashSaveDatas` 与 `itemKey` 堆叠合并的存仓确认。

@@ -2,6 +2,7 @@ export type PageKey =
   | "overview"
   | "accounts"
   | "boxes"
+  | "synthesis"
   | "corrosion"
   | "warehouse"
   | "stats"
@@ -30,6 +31,17 @@ export interface Account {
   frameStatus: string;
 }
 
+export type FilterMatrixCategory = "equipment" | "accessory" | "material" | "relic";
+
+export interface FilterMatrix {
+  enabled: boolean;
+  excludeUniqueGear: boolean;
+  equipment: number[];
+  accessory: number[];
+  material: number[];
+  relic: number[];
+}
+
 export interface GradeRule {
   enabled: boolean;
   maxGrade: string;
@@ -54,6 +66,7 @@ export interface ConfigState {
   autoDepositIntervalMinutes: number;
   mainEnabled: boolean;
   sameLevelSynthesis: boolean;
+  synthesisIncludeStash: boolean;
   autoCorrosion: boolean;
   corrosionIncludeStash: boolean;
   corrosionProtectPriceCny: number;
@@ -81,6 +94,8 @@ export interface ConfigState {
   autoPlagueCheckIntervalMinutes: number;
   synthesisCategories: Record<"equipment" | "accessory" | "material", GradeRule>;
   corrosionRules: Record<string, GradeRule>;
+  corrosionMatrix: FilterMatrix;
+  synthesisMatrix: FilterMatrix;
   showDropPreview: boolean;
 }
 

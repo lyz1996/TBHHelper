@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   Activity,
-  BadgeCheck,
   CircleGauge,
   Clock3,
   FlaskConical,
@@ -15,6 +14,11 @@ import {
 import { Button } from "@heroui/react";
 import { useApp } from "../app-context";
 import {
+  FilterMatrixCard,
+  countCategoryCells,
+  countMatrixTotalCells,
+} from "../components/FilterMatrixCard";
+import {
   CardHeader,
   EmptyState,
   GlassCard,
@@ -24,21 +28,9 @@ import {
   Pill,
   StatusDot,
 } from "../components/primitives";
-import {
-  InlineSelect,
-  NumberInput,
-  SettingSwitch,
-  SwitchOnly,
-} from "../components/controls";
+import { NumberInput, SettingSwitch, SwitchOnly } from "../components/controls";
 import { cn } from "../lib/format";
 import type { CorrosionRow } from "../types";
-
-const RULE_CATEGORIES = [
-  { key: "equipment", label: "装备", hint: "武器、防具与通用装备" },
-  { key: "material", label: "材料", hint: "素材、精华与合成材料" },
-  { key: "relic", label: "圣物", hint: "供奉与圣物类物品" },
-  { key: "accessory", label: "首饰", hint: "戒指、项链与饰品" },
-] as const;
 
 function triggerTone(row: CorrosionRow): "emerald" | "amber" | "slate" | "rose" | "violet" {
   if (row.tags.includes("error")) return "rose";
@@ -62,11 +54,9 @@ export function CorrosionPage() {
   const warehouseTriggered = rows.some(
     (row) => row.tags.includes("triggered") && row.result.includes("仓库"),
   );
-  const enabledCategoryCount = Object.values(config.corrosionRules).filter(
-    (rule) => rule.enabled,
-  ).length;
+  const totalMatrixCells = countMatrixTotalCells(config.corrosionMatrix);
   const relicProtectConflict =
-    Boolean(config.corrosionRules.relic?.enabled) && config.corrosionProtectRelics;
+    countCategoryCells(config.corrosionMatrix?.relic) > 0 && config.corrosionProtectRelics;
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = async () => {
@@ -87,7 +77,7 @@ export function CorrosionPage() {
               tone={
                 !config.autoCorrosion
                   ? "slate"
-                  : enabledCategoryCount === 0
+                  : totalMatrixCells === 0
                     ? "amber"
                     : "emerald"
               }
@@ -95,8 +85,8 @@ export function CorrosionPage() {
             >
               {!config.autoCorrosion
                 ? "自动腐蚀已关闭"
-                : enabledCategoryCount === 0
-                  ? "已开启 · 未选类别"
+                : totalMatrixCells === 0
+                  ? "已开启 · 矩阵未勾选"
                   : "自动腐蚀运行中"}
             </Pill>
             <Pill tone={triggered > 0 ? "amber" : "slate"}>
@@ -179,16 +169,16 @@ export function CorrosionPage() {
         </GlassCard>
       </div>
 
-      {config.autoCorrosion && enabledCategoryCount === 0 && (
+      {config.autoCorrosion && totalMatrixCells === 0 && (
         <div className="mt-3.5">
           <InlineNotice tone="warning">
-            自动腐蚀已开启，但下方「分类别品级规则」当前为 0 类启用，因此不会腐蚀任何物品。请先启用至少一个类别（如装备、材料或首饰）并设置最高腐蚀品级。
+            自动腐蚀已开启，但下方「腐蚀选品矩阵」当前未勾选任何等级与品级，因此不会腐蚀任何物品。请在矩阵中勾选需要腐蚀的格子，或点击「从游戏导入」。
           </InlineNotice>
         </div>
       )}
 
       {config.autoCorrosion &&
-        enabledCategoryCount > 0 &&
+        totalMatrixCells > 0 &&
         warehouseTriggered &&
         !config.corrosionIncludeStash && (
           <div className="mt-3.5">
@@ -393,71 +383,21 @@ export function CorrosionPage() {
         </GlassCard>
       </div>
 
-      <GlassCard className="mt-3.5">
-        <CardHeader
-          title="分类别品级规则"
-          subtitle="每个类别独立启用并设置最高可腐蚀品级；未满足条件的物品保持不变。"
-          icon={<BadgeCheck className="size-[17px]" />}
-          action={
-            <Pill tone={config.autoCorrosion && enabledCategoryCount === 0 ? "amber" : "violet"}>
-              {enabledCategoryCount} 类启用
-            </Pill>
+      <div className="mt-3.5">
+        <FilterMatrixCard
+          mode="corrosion"
+          title="腐蚀选品矩阵（等级 × 品级）"
+          subtitle="与游戏 1.4.3「自动填充设置」逻辑一致，按类别、等级与品级精确勾选可腐蚀范围；上方「保护清单」与「保护价格」仍优先生效。"
+          matrix={config.corrosionMatrix}
+          notice={
+            relicProtectConflict ? (
+              <InlineNotice tone="warning">
+                「保护清单」中的「保护圣物」已开启且优先级高于选品矩阵；如需腐蚀圣物，请先关闭「保护圣物」。
+              </InlineNotice>
+            ) : undefined
           }
         />
-        {relicProtectConflict && (
-          <div className="px-4 pt-3">
-            <InlineNotice tone="warning">
-              「保护清单」中的「保护圣物」已开启且优先级高于类别规则；如需腐蚀圣物，请先关闭「保护圣物」。
-            </InlineNotice>
-          </div>
-        )}
-        <div className="grid gap-2.5 px-4 pb-4 pt-3 md:grid-cols-2">
-          {RULE_CATEGORIES.map((category) => {
-            const rule = config.corrosionRules[category.key] ?? {
-              enabled: false,
-              maxGrade: "",
-            };
-            return (
-              <div
-                key={category.key}
-                className="flex flex-col gap-3 rounded-[16px] border border-white/6 bg-white/[0.028] px-3.5 py-3 sm:flex-row sm:items-center"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <SwitchOnly
-                    label={`${category.label}腐蚀`}
-                    checked={rule.enabled}
-                    onChange={(value) =>
-                      void act("corrosion.rule.set", {
-                        category: category.key,
-                        enabled: value,
-                      })
-                    }
-                  />
-                  <div className="min-w-0">
-                    <p className="text-[0.76rem] font-semibold text-white/80">{category.label}</p>
-                    <p className="mt-0.5 text-[0.61rem] text-white/32">{category.hint}</p>
-                  </div>
-                </div>
-                <div className="w-full sm:w-[166px]">
-                  <span className="form-field__label mb-1.5 block">最高腐蚀品级</span>
-                  <InlineSelect
-                    label={`${category.label}最高腐蚀品级`}
-                    value={rule.maxGrade}
-                    options={state.corrosionGradeOptions}
-                    compact
-                    onChange={(value) =>
-                      void act("corrosion.rule.set", {
-                        category: category.key,
-                        maxGrade: value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </GlassCard>
+      </div>
 
       <div className="mt-3.5 flex items-center gap-2 rounded-[18px] border border-white/6 bg-white/[0.022] px-4 py-3 text-[0.65rem] leading-relaxed text-white/30">
         <Sparkles className="size-4 flex-none text-violet-200/50" />

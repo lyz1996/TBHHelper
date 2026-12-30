@@ -248,7 +248,7 @@ export function WarehousePage() {
               <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
                 <SettingSwitch
                   label="自动存放背包物品"
-                  description="已拥有材料仓库 DLC 时，可放入材料仓库的物品自动优先存入材料仓库；其余物品按顺序存入已解锁的普通仓库页，不会尝试存入未解锁的 DLC 仓库页。"
+                  description="执行优先级最低（腐蚀 > 合成 > 存仓）：按设定间隔搬运背包物品，主动避让待腐蚀物品并在腐蚀/合成/开箱期间让路；拥有材料仓库 DLC 时材料优先存入材料仓库，其余按顺序存入已解锁的普通仓库页。"
                   checked={config.autoDeposit}
                   onChange={(value) => void act("config.set", { key: "autoDeposit", value })}
                 />
